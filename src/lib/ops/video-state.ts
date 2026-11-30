@@ -42,4 +42,15 @@ export function revisionComment(v?: VideoVersion): string | undefined {
   return undefined;
 }
 
+/** キャプションの最大文字数（Instagramの上限） */
+export const CAPTION_MAX = 2200;
+
+/** 提出されたキャプションを整える。空・長すぎるときは理由を返す */
+export function cleanCaption(raw: unknown): { caption: string } | { error: string } {
+  const t = typeof raw === "string" ? raw.replace(/\r\n?/g, "\n").trim() : "";
+  if (!t) return { error: "キャプション（投稿の文章）を入力してください" };
+  if (t.length > CAPTION_MAX) return { error: `キャプションは${CAPTION_MAX}文字以内にしてください` };
+  return { caption: t };
+}
+
 export const fmtSize = (bytes: number) => (bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)}MB` : `${Math.ceil(bytes / 1024)}KB`);

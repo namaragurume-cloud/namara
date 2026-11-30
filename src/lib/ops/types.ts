@@ -151,6 +151,8 @@ export type VideoVersion = {
   size: number;
   contentType: string;
   uploadedAt: string;
+  /** 投稿に付けるキャプション（動画と一緒に提出・必須。以前の提出にはない場合あり） */
+  caption?: string;
   /** あなたのチェック（「先に確認」の案件のみ） */
   owner?: VideoDecision;
   /** 飲食店の確認 */
