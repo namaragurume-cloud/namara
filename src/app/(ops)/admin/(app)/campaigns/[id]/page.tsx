@@ -994,7 +994,7 @@ export default async function CampaignPage({ params, searchParams }: { params: P
                 </form>
               )}
               <form action={insightRequestAction.bind(null, c.id)}>
-                <SubmitButton variant="outline" size="sm" confirm="投稿予定日を過ぎていて、まだ依頼していない人に今すぐ送ります。よろしいですか？">
+                <SubmitButton variant="outline" size="sm" confirm="投稿済み（URL報告・インサイト受領・投稿済みにした）で、まだ依頼していない人に今すぐ送ります。よろしいですか？">
                   月末を待たずに今すぐ提出をお願いする
                 </SubmitButton>
               </form>
@@ -1010,6 +1010,9 @@ export default async function CampaignPage({ params, searchParams }: { params: P
                 </form>
               )}
             </div>
+            <p className="mt-2 text-xs text-muted">
+              <b>提出のお願いを送る相手</b>：日時が確定していて、<b>投稿済み</b>（投稿URLの報告あり・インサイト受領・ここで「投稿済み」にした のどれか）の人だけです。投稿予定日を過ぎても投稿の報告がない人には送りません（先に投稿URLのリマインドが届きます）。毎月末の9:00に自動で送り、上のボタンで今すぐ送ることもできます。
+            </p>
             <p className="mt-1 text-xs text-muted">
               リマインドは、依頼から3日たつと自動でも1回送ります。今すぐリマインドは何度でも送れます。DMでやり取り中の人などは、表の「対象から外す」で自動・今すぐのどちらのリマインドからも外せます。
             </p>

@@ -181,7 +181,7 @@ async function handleImage(ev: LineEvent, userId: string, received: Set<string>)
   const open = new Map(campaigns.filter((c) => !c.reportSentAt).map((c) => [c.id, c]));
   const pending = assignments.filter((a) => a.creatorId === creator.id && open.has(a.campaignId) && needsInsight(a));
   // 依頼済みの投稿を優先して、1件に決められるか
-  const requested = pending.filter((a) => a.insightRequestedAt);
+  const requested = pending.filter((a) => a.insightRequestedAt && isPosted(a));
   const target = pending.length === 1 ? pending[0] : requested.length === 1 ? requested[0] : undefined;
 
   if (!target) {

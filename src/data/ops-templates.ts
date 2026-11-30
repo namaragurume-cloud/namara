@@ -403,7 +403,7 @@ export const templateDefs: Record<TemplateKey, TemplateDef> = {
   },
   insightRequest: {
     title: "インサイト提出のお願い",
-    when: "毎月末（投稿日を過ぎた人へ・自動）／案件ページの「今すぐ提出をお願いする」",
+    when: "毎月末9:00（投稿済みの人へ・自動）／案件ページの「今すぐ提出をお願いする」",
     to: "発信者",
     subject: "【インサイト提出のお願い】今月のPR投稿",
     body: `{発信者名}さん
