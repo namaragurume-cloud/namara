@@ -19,6 +19,7 @@ import {
   shootBriefMsg,
   slotById,
   insightRemindTargets,
+  postBeforeShoot,
   loadBundle,
   phaseLabel,
   phaseOf,
@@ -127,7 +128,7 @@ export default async function CampaignPage({ params, searchParams }: { params: P
   // 撮影日時を選び直してもらえる候補日が、今日以降に残っているか
   const hasFutureCandidates = isFlex(c) ? c.flex!.to >= jstDate() : c.slots.some((s) => s.date >= jstDate());
   // 投稿日を過ぎて、まだ投稿の報告がない人
-  const notPostedDue = rows.filter((r) => r.a.status === "accepted" && r.a.confirmedNotifiedAt && r.a.plannedPostDate && r.a.plannedPostDate < jstDate() && !isPosted(r.a));
+  const notPostedDue = rows.filter((r) => r.a.status === "accepted" && r.a.confirmedNotifiedAt && r.a.plannedPostDate && r.a.plannedPostDate < jstDate() && !isPosted(r.a) && !postBeforeShoot(r.a, c));
   const remindIds = new Set(insightRemindTargets(rows.map((r) => r.a)).map((a) => a.id));
   const remindTargets = rows.filter((r) => remindIds.has(r.a.id));
   const shotsBy = new Map<string, Shot[]>();
@@ -607,6 +608,7 @@ export default async function CampaignPage({ params, searchParams }: { params: P
                         <b className="block truncate">{r.creator.name}</b>
                         <span className="num block text-xs text-muted">撮影 {slotLabel(c, r.a.confirmedSlotId)}</span>
                         <span className="num block text-xs text-muted">投稿 {r.a.plannedPostDate ? fmtDate(r.a.plannedPostDate) : "未定"}</span>
+                        {postBeforeShoot(r.a, c) && <span className="block text-xs font-bold text-red-600">投稿日が撮影日より前です。【投稿日】の再調整をお願いしてください</span>}
                       </span>
                     </label>
                     {(r.a.postDateRequestedAt || r.a.postDateRechosenAt) && (

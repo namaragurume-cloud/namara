@@ -61,6 +61,15 @@ export async function findCreatorByToken(token: string): Promise<Creator | null>
 export const offerOf = (a: Pick<Assignment, "offer">, c: Pick<Campaign, "offer">) => a.offer?.trim() || c.offer;
 
 export const slotById = (c: Campaign, id?: string): Slot | undefined => findSlot(c, id);
+
+/**
+ * 投稿日が撮影日より前になっている（撮影日だけ変えて、投稿日が前のまま残っているなど）。
+ * この投稿日は使わない：投稿日のリマインド・お知らせを送らず、管理画面で注意を出す。
+ */
+export function postBeforeShoot(a: Pick<Assignment, "plannedPostDate" | "confirmedSlotId">, c: Campaign): boolean {
+  const shoot = slotById(c, a.confirmedSlotId)?.date;
+  return Boolean(a.plannedPostDate && shoot && a.plannedPostDate < shoot);
+}
 export const slotLabel = (c: Campaign, id?: string) => {
   const s = slotById(c, id);
   return s ? fmtSlot(s) : "未定";
@@ -430,6 +439,13 @@ export async function requestReschedule(assignmentId: string, reason?: string, o
           postUrl: undefined,
           postedAt: undefined,
           postUrlRemindedAt: undefined,
+          // インサイトも新しい投稿のものを集め直す（前回分は記録として残す）
+          previousInsight: x.insight ?? x.previousInsight,
+          insight: undefined,
+          insightRequestedAt: undefined,
+          insightRemindedAt: undefined,
+          missingNotifiedAt: undefined,
+          missingNotifiedFor: undefined,
           shootRemindedAt: undefined,
           shootDayNotifiedOn: undefined,
           postDayNotifiedOn: undefined,
@@ -796,6 +812,7 @@ export async function runReminders(today = jstDate()): Promise<BulkResult> {
     const creator = ctx.creators.get(a.creatorId);
     if (!c || !creator || c.reportSentAt || a.status !== "accepted" || !a.confirmedNotifiedAt) continue;
     if (!a.plannedPostDate || a.plannedPostDate >= today || isPosted(a) || a.postUrlRemindedAt) continue;
+    if (postBeforeShoot(a, c)) continue;
     if (videoEnabled(c) && videoStage(a, c) !== "approved") continue;
     const result = await sendToCreator(
       creator,
@@ -882,7 +899,7 @@ export async function runTodayNotices(today = jstDate(), opts: { campaignId?: st
   });
   const tomorrow = addDays(today, 1);
   const shootOn = (a: Assignment, day: string) => slotById(ctx.campaigns.get(a.campaignId)!, a.confirmedSlotId)!.date === day;
-  const postOn = (a: Assignment, day: string) => a.plannedPostDate === day && !isPosted(a);
+  const postOn = (a: Assignment, day: string) => a.plannedPostDate === day && !isPosted(a) && !postBeforeShoot(a, ctx.campaigns.get(a.campaignId)!);
   const isShoot = (a: Assignment) => shootOn(a, today);
   const isPost = (a: Assignment) => postOn(a, today);
   const creatorName = (a: Assignment) => ctx.creators.get(a.creatorId)?.name ?? "";

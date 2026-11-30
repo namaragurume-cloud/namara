@@ -282,6 +282,8 @@ export type Assignment = {
   /** 投稿日の翌日に、投稿URLの提出をお願いした日時（1回だけ） */
   postUrlRemindedAt?: string;
   insight?: Insight;
+  /** 撮り直し前の投稿のインサイト（記録用。レポートには使わない） */
+  previousInsight?: Insight;
   insightRequestedAt?: string;
   insightRemindedAt?: string;
   /** インサイトのリマインドを送らない（あなたが外した人。自動・今すぐのどちらも） */
