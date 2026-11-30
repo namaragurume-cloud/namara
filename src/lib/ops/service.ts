@@ -61,6 +61,15 @@ export async function findCreatorByToken(token: string): Promise<Creator | null>
 export const offerOf = (a: Pick<Assignment, "offer">, c: Pick<Campaign, "offer">) => a.offer?.trim() || c.offer;
 
 export const slotById = (c: Campaign, id?: string): Slot | undefined => findSlot(c, id);
+
+/**
+ * 投稿日が撮影日より前になっている（撮影日だけ変えて、投稿日が前のまま残っているなど）。
+ * この投稿日は使わない：投稿日のリマインド・お知らせを送らず、管理画面で注意を出す。
+ */
+export function postBeforeShoot(a: Pick<Assignment, "plannedPostDate" | "confirmedSlotId">, c: Campaign): boolean {
+  const shoot = slotById(c, a.confirmedSlotId)?.date;
+  return Boolean(a.plannedPostDate && shoot && a.plannedPostDate < shoot);
+}
 export const slotLabel = (c: Campaign, id?: string) => {
   const s = slotById(c, id);
   return s ? fmtSlot(s) : "未定";
@@ -430,6 +439,13 @@ export async function requestReschedule(assignmentId: string, reason?: string, o
           postUrl: undefined,
           postedAt: undefined,
           postUrlRemindedAt: undefined,
+          // インサイトも新しい投稿のものを集め直す（前回分は記録として残す）
+          previousInsight: x.insight ?? x.previousInsight,
+          insight: undefined,
+          insightRequestedAt: undefined,
+          insightRemindedAt: undefined,
+          missingNotifiedAt: undefined,
+          missingNotifiedFor: undefined,
           shootRemindedAt: undefined,
           shootDayNotifiedOn: undefined,
           postDayNotifiedOn: undefined,
@@ -688,16 +704,20 @@ async function loadAll(): Promise<Ctx> {
   };
 }
 
-/** 投稿予定日（未入力なら撮影日）を過ぎていて、インサイト未提出・未依頼の投稿 */
-function insightDue(ctx: Ctx, today: string, campaignId?: string) {
-  return ctx.assignments.filter((a) => {
-    if (campaignId && a.campaignId !== campaignId) return false;
-    if (!needsInsight(a) || a.insightRequestedAt) return false;
-    const c = ctx.campaigns.get(a.campaignId);
-    const slot = c && slotById(c, a.confirmedSlotId);
-    const due = a.plannedPostDate ?? slot?.date;
-    return Boolean(c && !c.reportSentAt && due && due <= today);
-  });
+/**
+ * インサイト提出をお願いする投稿の基準（月末の自動送信・「今すぐ提出をお願いする」共通）
+ *   1. 撮影日時が確定している（参加確定）
+ *   2. 投稿済み：投稿URLの報告・インサイト受領・管理画面で「投稿済み」にした、のどれか
+ *      → 投稿予定日を過ぎただけ（まだ投稿の報告がない）ではお願いしない
+ *   3. まだお願いしていない・インサイトがそろっていない
+ *   4. その案件のレポートをまだお店に送っていない
+ */
+export function insightRequestable(a: Assignment, c: Campaign | undefined): boolean {
+  return Boolean(c && !c.reportSentAt && needsInsight(a) && !a.insightRequestedAt && isPosted(a));
+}
+
+function insightDue(ctx: Ctx, campaignId?: string) {
+  return ctx.assignments.filter((a) => (!campaignId || a.campaignId === campaignId) && insightRequestable(a, ctx.campaigns.get(a.campaignId)));
 }
 
 function groupByCreator(list: Assignment[]) {
@@ -706,11 +726,10 @@ function groupByCreator(list: Assignment[]) {
   return m;
 }
 
-export async function sendInsightRequests(opts: { today?: string; campaignId?: string } = {}): Promise<BulkResult> {
-  const today = opts.today ?? jstDate();
+export async function sendInsightRequests(opts: { campaignId?: string } = {}): Promise<BulkResult> {
   const ctx = await loadAll();
   const out: BulkResult = [];
-  for (const [creatorId, list] of groupByCreator(insightDue(ctx, today, opts.campaignId))) {
+  for (const [creatorId, list] of groupByCreator(insightDue(ctx, opts.campaignId))) {
     const creator = ctx.creators.get(creatorId);
     if (!creator) continue;
     // 投稿ごとに専用のリンクを付ける（どの投稿のスクショか迷わないように）
@@ -793,6 +812,7 @@ export async function runReminders(today = jstDate()): Promise<BulkResult> {
     const creator = ctx.creators.get(a.creatorId);
     if (!c || !creator || c.reportSentAt || a.status !== "accepted" || !a.confirmedNotifiedAt) continue;
     if (!a.plannedPostDate || a.plannedPostDate >= today || isPosted(a) || a.postUrlRemindedAt) continue;
+    if (postBeforeShoot(a, c)) continue;
     if (videoEnabled(c) && videoStage(a, c) !== "approved") continue;
     const result = await sendToCreator(
       creator,
@@ -856,7 +876,7 @@ export async function runReminders(today = jstDate()): Promise<BulkResult> {
 
   // インサイト未提出・不足（依頼から3日後に1回）
   const late = ctx.assignments.filter(
-    (a) => a.insightRequestedAt && needsInsight(a) && !a.noInsightRemind && !a.insightRemindedAt && daysSince(a.insightRequestedAt, today) >= 3 && !ctx.campaigns.get(a.campaignId)?.reportSentAt,
+    (a) => a.insightRequestedAt && isPosted(a) && needsInsight(a) && !a.noInsightRemind && !a.insightRemindedAt && daysSince(a.insightRequestedAt, today) >= 3 && !ctx.campaigns.get(a.campaignId)?.reportSentAt,
   );
   out.push(...(await sendInsightReminders(ctx, late)));
   return out;
@@ -879,7 +899,7 @@ export async function runTodayNotices(today = jstDate(), opts: { campaignId?: st
   });
   const tomorrow = addDays(today, 1);
   const shootOn = (a: Assignment, day: string) => slotById(ctx.campaigns.get(a.campaignId)!, a.confirmedSlotId)!.date === day;
-  const postOn = (a: Assignment, day: string) => a.plannedPostDate === day && !isPosted(a);
+  const postOn = (a: Assignment, day: string) => a.plannedPostDate === day && !isPosted(a) && !postBeforeShoot(a, ctx.campaigns.get(a.campaignId)!);
   const isShoot = (a: Assignment) => shootOn(a, today);
   const isPost = (a: Assignment) => postOn(a, today);
   const creatorName = (a: Assignment) => ctx.creators.get(a.creatorId)?.name ?? "";
@@ -1007,7 +1027,7 @@ async function sendInsightReminders(ctx: Ctx, targets: Assignment[]): Promise<Bu
 
 /** 案件の中で、提出をお願い済みなのに未提出・不足の人（今すぐリマインドの対象） */
 export function insightRemindTargets(assignments: Assignment[]): Assignment[] {
-  return assignments.filter((a) => a.insightRequestedAt && needsInsight(a) && !a.noInsightRemind);
+  return assignments.filter((a) => a.insightRequestedAt && isPosted(a) && needsInsight(a) && !a.noInsightRemind);
 }
 
 /** 今すぐリマインド（3日待たずに、何度でも送れる） */
@@ -1031,7 +1051,7 @@ export function isInsightDay(today: string): boolean {
 export async function runDaily(today = jstDate()) {
   const reminders = await runReminders(today);
   await cleanupVideos(today).catch((e) => console.error("[video] cleanup", e));
-  const insights = isInsightDay(today) ? await sendInsightRequests({ today }) : [];
+  const insights = isInsightDay(today) ? await sendInsightRequests() : [];
   const todayNotices = await runTodayNotices(today).catch((e) => {
     console.error("[today] notices", e);
     return [] as BulkResult;

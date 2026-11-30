@@ -19,6 +19,7 @@ import {
   shootBriefMsg,
   slotById,
   insightRemindTargets,
+  postBeforeShoot,
   loadBundle,
   phaseLabel,
   phaseOf,
@@ -127,7 +128,7 @@ export default async function CampaignPage({ params, searchParams }: { params: P
   // 撮影日時を選び直してもらえる候補日が、今日以降に残っているか
   const hasFutureCandidates = isFlex(c) ? c.flex!.to >= jstDate() : c.slots.some((s) => s.date >= jstDate());
   // 投稿日を過ぎて、まだ投稿の報告がない人
-  const notPostedDue = rows.filter((r) => r.a.status === "accepted" && r.a.confirmedNotifiedAt && r.a.plannedPostDate && r.a.plannedPostDate < jstDate() && !isPosted(r.a));
+  const notPostedDue = rows.filter((r) => r.a.status === "accepted" && r.a.confirmedNotifiedAt && r.a.plannedPostDate && r.a.plannedPostDate < jstDate() && !isPosted(r.a) && !postBeforeShoot(r.a, c));
   const remindIds = new Set(insightRemindTargets(rows.map((r) => r.a)).map((a) => a.id));
   const remindTargets = rows.filter((r) => remindIds.has(r.a.id));
   const shotsBy = new Map<string, Shot[]>();
@@ -607,6 +608,7 @@ export default async function CampaignPage({ params, searchParams }: { params: P
                         <b className="block truncate">{r.creator.name}</b>
                         <span className="num block text-xs text-muted">撮影 {slotLabel(c, r.a.confirmedSlotId)}</span>
                         <span className="num block text-xs text-muted">投稿 {r.a.plannedPostDate ? fmtDate(r.a.plannedPostDate) : "未定"}</span>
+                        {postBeforeShoot(r.a, c) && <span className="block text-xs font-bold text-red-600">投稿日が撮影日より前です。【投稿日】の再調整をお願いしてください</span>}
                       </span>
                     </label>
                     {(r.a.postDateRequestedAt || r.a.postDateRechosenAt) && (
@@ -994,7 +996,7 @@ export default async function CampaignPage({ params, searchParams }: { params: P
                 </form>
               )}
               <form action={insightRequestAction.bind(null, c.id)}>
-                <SubmitButton variant="outline" size="sm" confirm="投稿予定日を過ぎていて、まだ依頼していない人に今すぐ送ります。よろしいですか？">
+                <SubmitButton variant="outline" size="sm" confirm="投稿済み（URL報告・インサイト受領・投稿済みにした）で、まだ依頼していない人に今すぐ送ります。よろしいですか？">
                   月末を待たずに今すぐ提出をお願いする
                 </SubmitButton>
               </form>
@@ -1010,6 +1012,9 @@ export default async function CampaignPage({ params, searchParams }: { params: P
                 </form>
               )}
             </div>
+            <p className="mt-2 text-xs text-muted">
+              <b>提出のお願いを送る相手</b>：日時が確定していて、<b>投稿済み</b>（投稿URLの報告あり・インサイト受領・ここで「投稿済み」にした のどれか）の人だけです。投稿予定日を過ぎても投稿の報告がない人には送りません（先に投稿URLのリマインドが届きます）。毎月末の9:00に自動で送り、上のボタンで今すぐ送ることもできます。
+            </p>
             <p className="mt-1 text-xs text-muted">
               リマインドは、依頼から3日たつと自動でも1回送ります。今すぐリマインドは何度でも送れます。DMでやり取り中の人などは、表の「対象から外す」で自動・今すぐのどちらのリマインドからも外せます。
             </p>
