@@ -654,12 +654,12 @@ export async function markConfirmedAction(campaignId: string, assignmentId: stri
 export async function shareScheduleAction(campaignId: string, manual: boolean) {
   await requireAdmin();
   const r = await shareScheduleWithRestaurant(campaignId, manual);
-  if (manual) back(`/admin/campaigns/${campaignId}`, "飲食店へ共有済みにしました");
+  if (manual) back(`/admin/campaigns/${campaignId}`, "飲食店に送付済みにしました（公式LINEからは送っていません）");
   back(
     `/admin/campaigns/${campaignId}`,
     r?.ok
       ? `飲食店へ撮影日を${r.channel === "line" ? "公式LINE" : "メール"}で共有しました`
-      : `!自動で送れませんでした：${r?.error}\n文面をコピーして送り、「共有済みにする」を押してください`,
+      : `!自動で送れませんでした：${r?.error}\n文面をコピーして送り、「飲食店に送付済みにする」を押してください`,
   );
 }
 

@@ -786,7 +786,7 @@ export default async function CampaignPage({ params, searchParams }: { params: P
       >
         {needsReshare && (
           <p className="mb-4 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm font-bold text-amber-900">
-            お店に共有したあとに、日程が変わりました。最新の内容をお店に送ってください（下の「再送」または「自分のLINEで送る」）。
+            お店に共有したあとに、日程が変わりました。最新の内容をお店に送ってください（下の「再送」、または「自分のLINEで送る」などで送ってから「飲食店に送付済みにする」）。
           </p>
         )}
         {rescheduling.length > 0 && (
@@ -833,9 +833,11 @@ export default async function CampaignPage({ params, searchParams }: { params: P
               <a href={lineShareUrl(scheduleText)} target="_blank" rel="noopener" className={buttonClass("outline")}>
                 自分のLINEで送る
               </a>
-              {!c.scheduleSharedAt && (
+              {(!c.scheduleSharedAt || needsReshare) && (
                 <form action={shareScheduleAction.bind(null, c.id, true)}>
-                  <SubmitButton variant="outline">共有済みにする</SubmitButton>
+                  <SubmitButton variant="outline" confirm="自分のLINEなどで、この最新の内容をお店に送りましたか？（公式LINEからは送りません）">
+                    飲食店に送付済みにする
+                  </SubmitButton>
                 </form>
               )}
             </div>
