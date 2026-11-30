@@ -243,7 +243,7 @@ export default async function AssignmentPage({ params, searchParams }: { params:
           )}
           <div className="mt-4">
             <p className="mb-1 text-xs text-muted">DMなどで受け取った動画は、ここから代わりに追加できます。</p>
-            <VideoUploader assignmentId={a.id} mode={videoStorage()} blob={blobAuth() ? { auth: blobAuth()!, access: blobAccess() } : undefined} label="動画を追加する" />
+            <VideoUploader assignmentId={a.id} mode={videoStorage()} blob={blobAuth() ? { auth: blobAuth()!, access: blobAccess() } : undefined} label="動画を追加する" initialCaption={lv?.caption} />
           </div>
           {(a.videos?.length ?? 0) > 1 && (
             <details className="mt-4">

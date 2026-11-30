@@ -5,6 +5,7 @@ import { isSameOrigin } from "@/lib/spam";
 import { shortId } from "@/lib/ops/util";
 import { addVideo } from "@/lib/ops/video";
 import { canUploadVideo } from "@/lib/ops/video-access";
+import { cleanCaption } from "@/lib/ops/video-state";
 import { localVideoDir, MAX_VIDEO_BYTES, videoStorage } from "@/lib/ops/video-store";
 
 /**
@@ -21,10 +22,12 @@ export async function POST(req: Request) {
   const fd = await req.formData();
   const r = await canUploadVideo(String(fd.get("assignmentId") ?? ""), (fd.get("token") as string | null) || null);
   if ("error" in r) return NextResponse.json({ ok: false, message: r.error }, { status: 403 });
+  const cap = cleanCaption(fd.get("caption"));
+  if ("error" in cap) return NextResponse.json({ ok: false, message: cap.error }, { status: 400 });
 
   if (mode === "demo") {
     const size = Number(fd.get("size") ?? 0);
-    const res = await addVideo(r.access.a.id, { url: "", storageKey: "demo", storage: "demo", size, contentType: String(fd.get("type") ?? "video/mp4") });
+    const res = await addVideo(r.access.a.id, { url: "", storageKey: "demo", storage: "demo", size, contentType: String(fd.get("type") ?? "video/mp4"), caption: cap.caption });
     return NextResponse.json({ ok: true, ...res });
   }
   const file = fd.get("file");
@@ -34,6 +37,6 @@ export async function POST(req: Request) {
   const name = `${r.access.a.id}-${Date.now().toString(36)}${shortId()}.${ext}`;
   await fs.mkdir(localVideoDir(), { recursive: true });
   await fs.writeFile(path.join(localVideoDir(), name), Buffer.from(await file.arrayBuffer()));
-  const res = await addVideo(r.access.a.id, { url: `/api/ops/video/file/${name}`, storageKey: name, storage: "local", size: file.size, contentType: file.type });
+  const res = await addVideo(r.access.a.id, { url: `/api/ops/video/file/${name}`, storageKey: name, storage: "local", size: file.size, contentType: file.type, caption: cap.caption });
   return NextResponse.json({ ok: true, ...res });
 }

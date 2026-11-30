@@ -259,7 +259,7 @@ export default async function AssignmentPage({ params, searchParams }: { params:
           actions={<Badge tone={vStage === "approved" ? "green" : vStage === "revise" ? "red" : vStage === "waiting" ? "amber" : "blue"}>{videoStageLabel[vStage]}</Badge>}
         >
           <p className="mb-3 text-sm leading-relaxed">
-            {vStage === "waiting" && "この案件は投稿前に動画の確認があります。撮影した動画ができたら、ここから送ってください。まだ投稿はしないでください。"}
+            {vStage === "waiting" && "この案件は投稿前に動画の確認があります。撮影した動画ができたら、投稿に付けるキャプション（文章）と一緒にここから送ってください。まだ投稿はしないでください。"}
             {vStage === "owner_review" && "動画を受け取りました。担当が確認しています。結果はLINEでお知らせします。"}
             {vStage === "shop_review" && "動画を受け取りました。お店に確認をお願いしています。結果はLINEでお知らせします。"}
             {vStage === "revise" && "修正のお願いがありました。下の内容を直して、もう一度送ってください。"}
@@ -269,7 +269,7 @@ export default async function AssignmentPage({ params, searchParams }: { params:
             <p className="mb-3 whitespace-pre-wrap rounded-xl bg-rose-50 px-3 py-2 text-sm text-rose-900">{revisionComment(latestVideo(a))}</p>
           )}
           {!closed && vStage !== "approved" && (
-            <VideoUploader assignmentId={a.id} token={token} mode={videoStorage()} blob={blobAuth() ? { auth: blobAuth()!, access: blobAccess() } : undefined} label={a.videos?.length ? (vStage === "revise" ? "修正した動画を送る" : "動画を差し替える") : "動画を選んで送る"} />
+            <VideoUploader assignmentId={a.id} token={token} mode={videoStorage()} blob={blobAuth() ? { auth: blobAuth()!, access: blobAccess() } : undefined} label={a.videos?.length ? (vStage === "revise" ? "修正した動画を送る" : "動画を差し替える") : "動画を選んで送る"} initialCaption={latestVideo(a)?.caption} />
           )}
           {(a.videos?.length ?? 0) > 0 && (
             <details className="mt-4" open={vStage !== "approved"}>

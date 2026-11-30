@@ -3,13 +3,16 @@ import { NextResponse } from "next/server";
 import { isSameOrigin } from "@/lib/spam";
 import { addVideo } from "@/lib/ops/video";
 import { canUploadVideo } from "@/lib/ops/video-access";
+import { cleanCaption } from "@/lib/ops/video-state";
 
 /** Vercel Blob へのアップロードが終わったら、その動画を登録する */
 export const dynamic = "force-dynamic";
 
 export async function POST(req: Request) {
   if (!isSameOrigin(req)) return NextResponse.json({ ok: false, message: "不正なリクエストです" }, { status: 403 });
-  const b = (await req.json().catch(() => ({}))) as { assignmentId?: string; token?: string; url?: string };
+  const b = (await req.json().catch(() => ({}))) as { assignmentId?: string; token?: string; url?: string; caption?: string };
+  const cap = cleanCaption(b.caption);
+  if ("error" in cap) return NextResponse.json({ ok: false, message: cap.error }, { status: 400 });
   const r = await canUploadVideo(b.assignmentId ?? "", b.token || null);
   if ("error" in r) return NextResponse.json({ ok: false, message: r.error }, { status: 403 });
   try {
@@ -23,6 +26,7 @@ export async function POST(req: Request) {
       storage: "blob",
       size: meta.size,
       contentType: meta.contentType,
+      caption: cap.caption,
     });
     return NextResponse.json({ ok: true, ...res });
   } catch (err) {

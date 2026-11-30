@@ -25,6 +25,14 @@ export async function VideoView({ v, index, showDecisions = true }: { v: VideoVe
           </p>
         </>
       )}
+      <div className="rounded-xl border border-line bg-white px-3 py-2">
+        <p className="mb-1 text-xs font-bold text-muted">キャプション（投稿の文章）</p>
+        {v.caption ? (
+          <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">{v.caption}</p>
+        ) : (
+          <p className="text-xs text-muted">（この提出にはキャプションがありません）</p>
+        )}
+      </div>
       <p className="flex flex-wrap items-center gap-2 text-xs text-muted">
         {index !== undefined && <b className="text-ink">{index + 1}回目の提出</b>}
         {fmtDateTime(v.uploadedAt)}・{fmtSize(v.size)}
