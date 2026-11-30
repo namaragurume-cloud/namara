@@ -102,7 +102,8 @@ export function phaseOf(b: Pick<Bundle, "campaign" | "rows">, today = jstDate())
   if (confirmed.length === 0) return waiting.length > 0 && campaign.replyDeadline >= today ? "recruiting" : "confirming";
   if (accepted.some((r) => !r.a.confirmedNotifiedAt)) return "confirming";
   if (confirmed.every((r) => isComplete(r.a.insight))) return "report";
-  if (confirmed.some((r) => r.a.insightRequestedAt || r.a.insight)) return "insight";
+  // 投稿済みの人のインサイトを集めはじめたら「インサイト回収中」（未投稿の人への依頼では切り替えない）
+  if (confirmed.some((r) => isPosted(r.a) && (r.a.insightRequestedAt || r.a.insight))) return "insight";
   return "scheduled";
 }
 
