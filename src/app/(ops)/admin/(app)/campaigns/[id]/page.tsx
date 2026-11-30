@@ -899,7 +899,7 @@ export default async function CampaignPage({ params, searchParams }: { params: P
           <>
             <p className="text-sm text-muted">
               毎月{process.env.OPS_INSIGHT_DAY && process.env.OPS_INSIGHT_DAY !== "last" ? `${process.env.OPS_INSIGHT_DAY}日` : "末日"}
-              に、投稿予定日を過ぎた人へスクショ提出のお願いが自動で届きます。{isAiConfigured() ? "届いたスクショはAIが読み取り、足りない項目があれば本人に自動で連絡します。" : "（AIの読み取りが未設定のため、届いたスクショは各行から手入力してください）"}3日たってもそろわなければ1回リマインドします。
+              に、投稿済みの人（投稿URLの報告あり・「投稿を確認した」にした人）へスクショ提出のお願いが自動で届きます。投稿前の人は「投稿待ち」と表示され、お願いは届きません。{isAiConfigured() ? "届いたスクショはAIが読み取り、足りない項目があれば本人に自動で連絡します。" : "（AIの読み取りが未設定のため、届いたスクショは各行から手入力してください）"}3日たってもそろわなければ1回リマインドします。
             </p>
             <div className="-mx-4 mt-3 overflow-x-auto md:mx-0">
               <table className="w-full min-w-[560px] text-sm">
@@ -947,6 +947,8 @@ export default async function CampaignPage({ params, searchParams }: { params: P
                             <span className="text-xs text-rose-700">{r.a.insight.missing.map((k) => fieldLabel(r.a.insight!.platform, k)).join("、")}</span>
                             <span className="text-xs text-muted">{r.a.missingNotifiedAt ? `本人に連絡済 ${fmtDateTime(r.a.missingNotifiedAt)}` : "未連絡"}</span>
                           </span>
+                        ) : !isPosted(r.a) ? (
+                          <Badge>投稿待ち</Badge>
                         ) : r.a.insightRequestedAt ? (
                           <Badge tone="amber">依頼済 {fmtDateTime(r.a.insightRequestedAt)}</Badge>
                         ) : (
