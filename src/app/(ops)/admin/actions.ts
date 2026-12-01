@@ -493,6 +493,12 @@ function readPicks(fd: FormData) {
   return picks;
 }
 
+/** 「連絡」にチェックした人の分だけ（未確定の人だけに送る・確定済みの人を巻き込まない） */
+function checkedPicks(fd: FormData) {
+  const picks = readPicks(fd);
+  return Object.fromEntries(Object.entries(picks).filter(([id]) => fd.get(`send_${id}`)));
+}
+
 /** 確定する前に、表で選んだ日程をお店に確認してもらう（発信者には連絡しない） */
 export async function shopCheckAction(campaignId: string, fd: FormData) {
   await requireAdmin();
@@ -528,17 +534,19 @@ export async function recordShopCheckAction(campaignId: string, ok: boolean, fd:
 /** 電話などで本人と決めたとき：連絡は送らず、表の日時で確定する */
 export async function confirmOfflineAction(campaignId: string, fd: FormData) {
   await requireAdmin();
-  const result = await confirmSchedule(campaignId, readPicks(fd), undefined, true);
+  const result = await confirmSchedule(campaignId, checkedPicks(fd), undefined, true);
   back(
     `/admin/campaigns/${campaignId}`,
-    result.length ? `${result.map((r) => r.name).join("、")}さんの日程を確定しました（連絡は送っていません）` : "!確定する人がいませんでした（日時を選んでいない、または変更がありません）",
+    result.length ? `${result.map((r) => r.name).join("、")}さんの日程を確定しました（連絡は送っていません）` : "!確定する人がいませんでした（「連絡」にチェックがない、日時を選んでいない、または変更がありません）",
   );
 }
 
 export async function confirmScheduleAction(campaignId: string, fd: FormData) {
   await requireAdmin();
-  const picks = readPicks(fd);
+  const picks = checkedPicks(fd);
+  if (Object.keys(picks).length === 0) back(`/admin/campaigns/${campaignId}`, "!「連絡」にチェックした人がいません");
   const result = await confirmSchedule(campaignId, picks, str(fd, "note").slice(0, 2000) || undefined);
+  if (result.length === 0) back(`/admin/campaigns/${campaignId}`, "!連絡する人がいませんでした（チェックした人の日時が「未定」か、確定済みで変更がありません）");
   back(`/admin/campaigns/${campaignId}`, summarize("撮影日の確定連絡", result));
 }
 
