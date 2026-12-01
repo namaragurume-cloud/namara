@@ -444,7 +444,8 @@ export default async function CampaignPage({ params, searchParams }: { params: P
               <table className="w-full min-w-[640px] text-sm">
                 <thead className="text-left text-xs text-muted">
                   <tr className="border-b border-line">
-                    <th className="px-4 py-2 md:px-2">発信者</th>
+                    <th className="w-10 px-4 py-2 md:px-2">連絡</th>
+                    <th className="px-2 py-2">発信者</th>
                     <th className="px-2 py-2">撮影日時</th>
                     <th className="px-2 py-2">投稿予定日</th>
                     <th className="px-2 py-2">状態</th>
@@ -456,7 +457,17 @@ export default async function CampaignPage({ params, searchParams }: { params: P
                     const pick = !r.a.confirmedNotifiedAt && r.a.tentativeSlotId ? r.a.tentativeSlotId : proposal.get(r.a.id);
                     return (
                       <tr key={r.a.id} className="border-b border-line last:border-0 align-top">
-                        <td className="px-4 py-2 md:px-2">
+                        <td className="px-4 py-3 md:px-2">
+                          {/* 連絡する人：未確定（連絡できなかった人を含む）は最初からチェック、確定連絡済みの人は外しておく */}
+                          <input
+                            type="checkbox"
+                            name={`send_${r.a.id}`}
+                            defaultChecked={!r.a.confirmedNotifiedAt}
+                            aria-label={`${r.creator.name}さんに連絡する`}
+                            className="size-4 accent-[var(--brand)]"
+                          />
+                        </td>
+                        <td className="px-2 py-2">
                           <b>{r.creator.name}</b>
                           <span className="ml-1 text-xs text-muted">来店 {fmtParty(r.a.partySize)}</span>
                           {r.a.partyNote && <span className="ml-1 rounded bg-amber-100 px-1 text-xs font-bold text-amber-900">{r.a.partyNote}</span>}
@@ -544,7 +555,9 @@ export default async function CampaignPage({ params, searchParams }: { params: P
                 </tbody>
               </table>
             </div>
-            <p className="text-xs text-muted">◯＝本人が参加できると回答した日時。確定すると、本人に撮影日時・住所・投稿条件が自動で届きます（変更した人にだけ再送します）。</p>
+            <p className="text-xs text-muted">
+              ◯＝本人が参加できると回答した日時。<b>「連絡」にチェックした人だけ</b>を確定して、撮影日時・住所・投稿条件を送ります。未確定の人は最初からチェックが入り、確定連絡済みの人は外れています（確定済みの人の日程を変えるときは、下の「日程を選び直してもらう」を使うか、チェックを入れて確定してください）。
+            </p>
             <Field label="発信者へのひとこと（任意）" hint="今回連絡する全員の連絡文に入ります（例：当日は裏口からお入りください）。表の「この人だけへのひとこと」は、その人にだけ追加されます">
               <textarea name="note" rows={3} className={inputClass} />
             </Field>
@@ -558,11 +571,11 @@ export default async function CampaignPage({ params, searchParams }: { params: P
                   この日程でお店に確認する
                 </SubmitButton>
               )}
-              <SubmitButton confirm="この内容で確定し、発信者に連絡します。よろしいですか？">この内容で確定して発信者に連絡</SubmitButton>
+              <SubmitButton confirm="「連絡」にチェックした人を確定し、発信者に連絡します。よろしいですか？">チェックした人を確定して連絡</SubmitButton>
               <SubmitButton
                 variant="outline"
                 formAction={confirmOfflineAction.bind(null, c.id)}
-                confirm="表で選んだ日時で確定します。発信者には連絡を送りません（電話などで決めた場合）。よろしいですか？"
+                confirm="「連絡」にチェックした人を、表で選んだ日時で確定します。発信者には連絡を送りません（電話などで決めた場合）。よろしいですか？"
               >
                 連絡せずに確定（電話などで決めた）
               </SubmitButton>
