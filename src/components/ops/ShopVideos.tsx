@@ -13,7 +13,9 @@ export function ShopVideos({ token, campaign: c, rows }: { token: string; campai
     .filter((r) => r.a.status === "accepted" && r.a.confirmedSlotId)
     .map((r) => ({ ...r, stage: videoStage(r.a, c), v: latestVideo(r.a) }))
     // 「先に担当が確認」の案件では、担当がOKした動画だけをお店に見せる
-    .filter((r) => r.v && (r.stage === "shop_review" || r.v.shop));
+    .filter((r) => r.v && (r.stage === "shop_review" || r.v.shop))
+    // 撮り直し中：前回の動画はお店のページに出さない（新しい動画が届いたら確認待ちに表示）
+    .filter((r) => r.stage !== "waiting");
   if (items.length === 0) return null;
   const pending = items.filter((r) => r.stage === "shop_review");
   const done = items.filter((r) => r.stage !== "shop_review");
@@ -67,7 +69,6 @@ export function ShopVideos({ token, campaign: c, rows }: { token: string; campai
                   <span>
                     <b>{r.creator.name}</b>さん
                   </span>
-                  {r.stage === "waiting" && <Badge tone="amber">撮り直し中：新しい動画の提出待ち（下は前回の動画）</Badge>}
                   {r.stage === "revise" && <Badge tone="red">発信者が修正中</Badge>}
                 </p>
                 <VideoView v={r.v!} />
