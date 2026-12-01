@@ -138,7 +138,16 @@ export type AssignmentStatus = "unsent" | "sent" | "accepted" | "declined";
 
 export type Platform = "instagram" | "tiktok";
 
-export type VideoDecision = { status: "ok" | "ng"; comment?: string; at: string; by?: "shop" | "admin"; /** 確認した人の名前（お店のページで入力・任意） */ name?: string };
+export type VideoDecision = {
+  status: "ok" | "ng";
+  comment?: string;
+  at: string;
+  by?: "shop" | "admin";
+  /** 確認した人の名前（お店のページで入力・任意） */
+  name?: string;
+  /** 一度OKにしたあと、再撮影などで取り消した（もう一度提出してもらう） */
+  revoked?: { okAt: string };
+};
 
 /** 発信者が送った動画（1回の提出＝1件） */
 export type VideoVersion = {
