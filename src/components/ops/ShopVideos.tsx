@@ -1,4 +1,5 @@
-import { shopVideoDecision } from "@/app/(ops)/p/actions";
+import { shopVideoDecision, shopVideoRevoke } from "@/app/(ops)/p/actions";
+import { isPosted } from "@/lib/ops/posted";
 import { SubmitButton } from "./client";
 import { VideoView } from "./VideoView";
 import { inputClass } from "./ui";
@@ -65,6 +66,18 @@ export function ShopVideos({ token, campaign: c, rows }: { token: string; campai
                   <b>{r.creator.name}</b>さん
                 </p>
                 <VideoView v={r.v!} />
+                {r.stage === "approved" && !isPosted(r.a) && (
+                  <details className="rounded-xl bg-mist p-3">
+                    <summary className="cursor-pointer text-xs font-bold">OKを取り消す（再撮影などで、もう一度提出してもらう）</summary>
+                    <form action={shopVideoRevoke.bind(null, token, r.a.id)} className="mt-2 space-y-2">
+                      <textarea name="reason" rows={3} placeholder="発信者に伝える内容（例：再撮影のため、もう一度動画を提出してください）" className={inputClass} />
+                      <input name="name" placeholder="取り消した方のお名前（任意）" className={inputClass} />
+                      <SubmitButton variant="outline" size="sm" confirm="この動画のOKを取り消し、発信者にもう一度提出をお願いします。よろしいですか？">
+                        OKを取り消して、もう一度提出をお願いする
+                      </SubmitButton>
+                    </form>
+                  </details>
+                )}
               </li>
             ))}
           </ul>

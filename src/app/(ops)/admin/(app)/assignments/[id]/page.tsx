@@ -10,7 +10,8 @@ import { ShotUploader } from "@/components/ops/ShotUploader";
 import { VideoUploader } from "@/components/ops/VideoUploader";
 import { VideoView } from "@/components/ops/VideoView";
 import { lineShareUrl } from "@/lib/ops/line";
-import { shopVideoText } from "@/lib/ops/video";
+import { REVOKE_DEFAULT, shopVideoText } from "@/lib/ops/video";
+import { isPosted } from "@/lib/ops/posted";
 import { latestVideo, videoEnabled, videoStage, videoStageLabel } from "@/lib/ops/video-state";
 import { blobAccess, blobAuth, videoStorage } from "@/lib/ops/video-store";
 import { insightFields, isComplete } from "@/lib/ops/insight-fields";
@@ -19,7 +20,7 @@ import { slotLabel } from "@/lib/ops/service";
 import { findSlot, isFlex } from "@/lib/ops/slots";
 import type { DistKey, MetricKey, Platform } from "@/lib/ops/types";
 import { isAiConfigured } from "@/lib/ops/vision";
-import { rescheduleAction, withdrawAction, markVideoSentAction, notifyMissingAction, ownerVideoAction, saveAssignment, saveInsightManual, shopVideoAsAdmin } from "../../../actions";
+import { rescheduleAction, withdrawAction, markVideoSentAction, revokeVideoAction, notifyMissingAction, ownerVideoAction, saveAssignment, saveInsightManual, shopVideoAsAdmin } from "../../../actions";
 
 export const metadata = { title: "依頼の詳細" };
 
@@ -235,7 +236,22 @@ export default async function AssignmentPage({ params, searchParams }: { params:
                   </>
                 )}
                 {vStage === "revise" && <p className="text-sm">発信者の修正待ちです。修正版が届くと、ここに表示されます。</p>}
-                {vStage === "approved" && <p className="text-sm">お店のOKが出ています。投稿日に投稿されます。</p>}
+                {vStage === "approved" && (
+                  <>
+                    <p className="text-sm">お店のOKが出ています。投稿日に投稿されます。</p>
+                    {!isPosted(a) && (
+                      <details className="rounded-xl bg-mist p-3">
+                        <summary className="cursor-pointer text-xs font-bold">OKを取り消す（再撮影などで、もう一度提出してもらう）</summary>
+                        <form action={revokeVideoAction.bind(null, a.id)} className="mt-2 space-y-2">
+                          <textarea name="reason" rows={3} placeholder={`発信者に伝える内容（空欄なら「${REVOKE_DEFAULT}」）`} className={inputClass} />
+                          <SubmitButton variant="outline" size="sm" confirm="この動画のOKを取り消し、発信者にもう一度提出をお願いします。よろしいですか？">
+                            OKを取り消して、発信者にもう一度提出をお願いする
+                          </SubmitButton>
+                        </form>
+                      </details>
+                    )}
+                  </>
+                )}
               </div>
             </div>
           ) : (

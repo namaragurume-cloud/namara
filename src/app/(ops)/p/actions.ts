@@ -3,7 +3,7 @@
 import { redirect } from "next/navigation";
 import { db } from "@/lib/ops/db";
 import { answerShopCheck, findCampaignByShareToken } from "@/lib/ops/service";
-import { shopDecide, VideoError } from "@/lib/ops/video";
+import { revokeVideoApproval, shopDecide, VideoError } from "@/lib/ops/video";
 
 /** 飲食店が動画を確認（OK／修正） */
 export async function shopVideoDecision(shareToken: string, assignmentId: string, versionId: string, fd: FormData) {
@@ -22,6 +22,23 @@ export async function shopVideoDecision(shareToken: string, assignmentId: string
     throw e;
   }
   go(ok ? "ありがとうございます！発信者に「OK」をお伝えしました。" : "ありがとうございます。発信者に修正内容をお伝えしました。修正版が届いたら、またこちらに表示されます。");
+}
+
+/** 飲食店が、一度OKにした動画を取り消す（再撮影などで出し直してもらう） */
+export async function shopVideoRevoke(shareToken: string, assignmentId: string, fd: FormData) {
+  const go = (flash: string): never => redirect(`/p/${shareToken}?flash=${encodeURIComponent(flash)}#video`);
+  const c = await findCampaignByShareToken(shareToken);
+  const a = c ? await db.get("assignments", assignmentId) : null;
+  if (!c || !a || a.campaignId !== c.id) go("!この動画は操作できません");
+  const reason = String(fd.get("reason") ?? "").trim().slice(0, 1000) || undefined;
+  const name = String(fd.get("name") ?? "").trim().slice(0, 40) || undefined;
+  try {
+    await revokeVideoApproval(assignmentId, reason, "shop", name);
+  } catch (e) {
+    if (e instanceof VideoError) go(`!${e.message}`);
+    throw e;
+  }
+  go("OKを取り消しました。発信者にもう一度提出をお願いしました。新しい動画が届いたら、またこちらに表示されます。");
 }
 
 /** 飲食店が撮影日程を確認（OK／変更をお願いしたい） */

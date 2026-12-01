@@ -36,7 +36,7 @@ import { fieldLabel, insightFields, missingKeys, missingLabels, parseDistText } 
 import { draftReportText } from "@/lib/ops/ai-report";
 import { proposalShareMsg } from "@/lib/ops/proposal-msg";
 import { analyzeAssignment, deleteShot, saveShot, ShotError } from "@/lib/ops/insights";
-import { deleteAllVideoFiles, markSentToShop, ownerDecide, shopDecide, VideoError } from "@/lib/ops/video";
+import { deleteAllVideoFiles, markSentToShop, ownerDecide, revokeVideoApproval, shopDecide, VideoError } from "@/lib/ops/video";
 import { buildReport } from "@/lib/ops/report";
 import { isAiConfigured } from "@/lib/ops/vision";
 import { sendToCreator, sendToRestaurant } from "@/lib/ops/notify";
@@ -893,6 +893,18 @@ export async function shopVideoAsAdmin(assignmentId: string, versionId: string, 
   try {
     const r = await shopDecide(assignmentId, versionId, ok, comment, "admin");
     back(`/admin/assignments/${assignmentId}`, `お店の確認結果（${ok ? "OK" : "修正"}）を記録しました。${sendNote(r, "発信者").replace(/^!/, "")}`);
+  } catch (e) {
+    if (e instanceof VideoError) back(`/admin/assignments/${assignmentId}`, `!${e.message}`);
+    throw e;
+  }
+}
+
+/** 一度OKになった動画を取り消し、発信者にもう一度提出してもらう（再撮影など） */
+export async function revokeVideoAction(assignmentId: string, fd: FormData) {
+  await requireAdmin();
+  try {
+    const r = await revokeVideoApproval(assignmentId, str(fd, "reason") || undefined, "admin");
+    back(`/admin/assignments/${assignmentId}`, `動画のOKを取り消しました。${sendNote(r, "発信者").replace(/^!/, "")}`);
   } catch (e) {
     if (e instanceof VideoError) back(`/admin/assignments/${assignmentId}`, `!${e.message}`);
     throw e;

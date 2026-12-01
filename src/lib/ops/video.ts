@@ -98,6 +98,23 @@ export async function shopDecide(assignmentId: string, versionId: string, ok: bo
   return tellCreator(x, ok, comment);
 }
 
+export const REVOKE_DEFAULT = "再撮影のため、もう一度動画を提出してください";
+
+/**
+ * 一度OKにした動画を取り消す（再撮影などで、もう一度提出してもらう）。
+ * 最新の動画を「修正」の扱いに戻し、発信者に修正のお願いを送る。投稿済みなら取り消せない。
+ */
+export async function revokeVideoApproval(assignmentId: string, reason: string | undefined, by: "shop" | "admin", name?: string): Promise<SendResult> {
+  const x = await load(assignmentId);
+  const v = x && latestVideo(x.a);
+  if (!x || !v) throw new VideoError("動画が見つかりません");
+  if (videoStage(x.a, x.c) !== "approved" || v.shop?.status !== "ok") throw new VideoError("OKになっている動画ではありません");
+  if (isPosted(x.a)) throw new VideoError("すでに投稿済みのため取り消せません");
+  const comment = reason?.trim() || REVOKE_DEFAULT;
+  await db.update("assignments", assignmentId, (a) => setDecision(a, v.id, "shop", { status: "ng", comment, at: nowIso(), by, name, revoked: { okAt: v.shop!.at } }));
+  return tellCreator(x, false, comment);
+}
+
 /** 投稿が済んだ（URL・インサイトが届いた、または投稿日から7日）動画ファイルを削除して容量を空ける */
 export async function cleanupVideos(today: string): Promise<number> {
   let n = 0;
