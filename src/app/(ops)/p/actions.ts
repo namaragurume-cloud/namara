@@ -15,6 +15,8 @@ export async function shopVideoDecision(shareToken: string, assignmentId: string
   const comment = String(fd.get("comment") ?? "").trim().slice(0, 1000) || undefined;
   const name = String(fd.get("name") ?? "").trim().slice(0, 40) || undefined;
   if (!ok && !comment) go("!修正してほしい内容をご記入ください");
+  // 修正内容を書いたのに「OK」を押した：取り違えを防ぐ
+  if (ok && comment) go("!修正の内容が書かれています。修正をお願いする場合は「修正をお願いする」を、OKの場合は修正欄を空にしてから「この動画でOK」を押してください");
   try {
     await shopDecide(assignmentId, versionId, ok, comment, "shop", name);
   } catch (e) {

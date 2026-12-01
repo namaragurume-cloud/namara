@@ -2,7 +2,7 @@ import { shopVideoDecision, shopVideoRevoke } from "@/app/(ops)/p/actions";
 import { isPosted } from "@/lib/ops/posted";
 import { SubmitButton } from "./client";
 import { VideoView } from "./VideoView";
-import { inputClass } from "./ui";
+import { Badge, inputClass } from "./ui";
 import { fmtDate } from "@/lib/ops/dates";
 import type { Assignment, Campaign, Creator } from "@/lib/ops/types";
 import { latestVideo, videoStage } from "@/lib/ops/video-state";
@@ -39,7 +39,8 @@ export function ShopVideos({ token, campaign: c, rows }: { token: string; campai
           <form action={shopVideoDecision.bind(null, token, r.a.id, r.v!.id)} className="space-y-3">
             <label className="block text-sm">
               <span className="mb-1 block font-bold">確認した方のお名前（任意）</span>
-              <input name="name" placeholder="例：店長 山田" className={inputClass} />
+              <input name="name" placeholder="例：店長 山田" maxLength={40} className={inputClass} />
+              <span className="mt-0.5 block text-xs text-muted">ご修正のご希望は、ここではなく下の「修正をお願いしたい場合」にご記入ください。</span>
             </label>
             <SubmitButton className="w-full" name="decision" value="ok">
               この動画でOK
@@ -62,10 +63,15 @@ export function ShopVideos({ token, campaign: c, rows }: { token: string; campai
           <ul className="mt-3 space-y-4">
             {done.map((r) => (
               <li key={r.a.id} className="space-y-2">
-                <p className="text-sm">
-                  <b>{r.creator.name}</b>さん
+                <p className="flex flex-wrap items-center gap-2 text-sm">
+                  <span>
+                    <b>{r.creator.name}</b>さん
+                  </span>
+                  {r.stage === "waiting" && <Badge tone="amber">撮り直し中：新しい動画の提出待ち（下は前回の動画）</Badge>}
+                  {r.stage === "revise" && <Badge tone="red">発信者が修正中</Badge>}
                 </p>
                 <VideoView v={r.v!} />
+                {r.stage === "approved" && isPosted(r.a) && <p className="text-xs text-muted">投稿済みのため、OKの取り消しはできません。</p>}
                 {r.stage === "approved" && !isPosted(r.a) && (
                   <details className="rounded-xl bg-mist p-3">
                     <summary className="cursor-pointer text-xs font-bold">OKを取り消す（再撮影などで、もう一度提出してもらう）</summary>

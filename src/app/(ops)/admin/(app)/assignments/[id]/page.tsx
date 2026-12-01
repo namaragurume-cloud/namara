@@ -236,10 +236,13 @@ export default async function AssignmentPage({ params, searchParams }: { params:
                   </>
                 )}
                 {vStage === "revise" && <p className="text-sm">発信者の修正待ちです。修正版が届くと、ここに表示されます。</p>}
+                {vStage === "waiting" && <p className="text-sm">撮り直しをお願い中です。左は前回の動画で、新しい動画が届くとここに表示されます（前回のOKは無効になっています）。</p>}
                 {vStage === "approved" && (
                   <>
                     <p className="text-sm">お店のOKが出ています。投稿日に投稿されます。</p>
-                    {!isPosted(a) && (
+                    {isPosted(a) ? (
+                      <p className="text-xs text-muted">投稿済みのため、OKの取り消しはできません。</p>
+                    ) : (
                       <details className="rounded-xl bg-mist p-3">
                         <summary className="cursor-pointer text-xs font-bold">OKを取り消す（再撮影などで、もう一度提出してもらう）</summary>
                         <form action={revokeVideoAction.bind(null, a.id)} className="mt-2 space-y-2">
