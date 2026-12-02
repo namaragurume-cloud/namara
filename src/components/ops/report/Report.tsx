@@ -56,7 +56,6 @@ export function ReportSlides({ campaign: c, restaurant, report: r }: { campaign:
     if (r.saves) kpis.push({ label: "保存数", value: num(r.saves), sub: "「行きたい」の目安" });
     if (r.shares) kpis.push({ label: "シェア数", value: num(r.shares), sub: "友だちへの共有" });
     if (r.nonFollowerPct !== undefined) kpis.push({ label: "フォロワー以外", value: pct1(r.nonFollowerPct), sub: "新しい層への到達" });
-    if (r.byPlatform.instagram && r.follows) kpis.push({ label: "フォロー増加", value: `+${num(r.follows)}`, sub: "Instagram投稿経由" });
     return (
       <Slide key="cover" page={page} total={total} title={title}>
         <div className="grid h-full grid-rows-[auto_1fr] gap-6">
@@ -143,7 +142,7 @@ export function ReportSlides({ campaign: c, restaurant, report: r }: { campaign:
               <p className="mb-2 flex items-center gap-2 text-lg font-extrabold">
                 <Trophy className="size-5 text-[#c9a227]" />
                 人気投稿 TOP{r.top.length}
-                <span className="ml-auto text-[11px] font-normal text-muted">※反応数（いいね・コメント・保存・シェアの合計）で算出</span>
+                <span className="ml-auto text-[11px] font-normal text-muted">※閲覧数（再生数）の多い順</span>
               </p>
               <div className="grid flex-1 gap-3 md:grid-cols-3">
                 {r.top.map((p, i) => (
@@ -294,7 +293,6 @@ function PlatformSummary({ page, total, title, agg, shareOfViews }: { page: numb
         { label: "閲覧数", value: num(agg.views), sub: `1投稿平均 ${num(agg.views / n)}` },
         { label: "閲覧者", value: num(agg.viewers), sub: "各投稿の合計" },
         { label: "平均再生時間", value: sec(agg.avgWatchSec), sub: "動画投稿の平均" },
-        { label: "フォロー数", value: `+${num(agg.follows)}`, sub: "投稿経由の新規" },
       ]
     : [
         { label: "総視聴数", value: num(agg.views), sub: `1投稿平均 ${num(agg.views / n)}` },
@@ -352,7 +350,6 @@ function PlatformTable({ page, total, title, agg, rows, offset, last }: { page: 
     ? [
         { h: "閲覧者", v: (p) => num(m(p, "viewers")), total: num(agg.viewers) },
         { h: "平均再生", v: (p) => sec(m(p, "avgWatchSec")), total: sec(agg.avgWatchSec) },
-        { h: "フォロー", v: (p) => num(m(p, "follows")), total: num(agg.follows) },
         { h: "フォロワー外", v: (p) => pct1(m(p, "nonFollowerPct")), total: pct1(agg.nonFollowerPct) },
         { h: "いいね", v: (p) => num(m(p, "likes")), total: agg.hasReactions ? num(agg.likes) : "-" },
         { h: "保存", v: (p) => num(m(p, "saves")), total: agg.hasReactions ? num(agg.saves) : "-" },

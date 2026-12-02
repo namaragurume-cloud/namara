@@ -47,7 +47,6 @@ export async function draftReportText(c: Campaign, restaurant: Restaurant | null
       投稿数: p.posts.length,
       閲覧数: p.views,
       閲覧者: p.platform === "instagram" ? p.viewers : undefined,
-      フォロー増加: p.platform === "instagram" ? p.follows : undefined,
       平均再生時間秒: p.avgWatchSec,
       新しい視聴者の割合: p.newViewerPct,
       非フォロワーの割合: p.nonFollowerPct,

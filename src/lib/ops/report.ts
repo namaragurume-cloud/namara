@@ -194,7 +194,8 @@ export function buildReport(input: { campaign: Campaign; rows: { a: Assignment; 
     age: mergeDist(posts, (i) => i.dists.age, normAge, AGE_ORDER),
     gender: mergeDist(posts, (i) => i.dists.gender, normGender, ["女性", "男性", "その他"]).filter((g) => g.pct >= 0.05),
     followers: rows.reduce((n, r) => n + (r.creator.followers ?? 0), 0),
-    top: [...reactRows].sort((x, y) => (y.reactions ?? 0) - (x.reactions ?? 0)).slice(0, 3),
+    // 人気投稿：閲覧数（再生数）の多い順
+    top: [...posts].sort((x, y) => (y.views ?? 0) - (x.views ?? 0)).slice(0, 3),
     period,
   };
 }
