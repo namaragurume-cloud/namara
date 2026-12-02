@@ -142,7 +142,7 @@ export function ReportSlides({ campaign: c, restaurant, report: r }: { campaign:
               <p className="mb-2 flex items-center gap-2 text-lg font-extrabold">
                 <Trophy className="size-5 text-[#c9a227]" />
                 人気投稿 TOP{r.top.length}
-                <span className="ml-auto text-[11px] font-normal text-muted">※反応数（いいね・コメント・保存・シェアの合計）で算出</span>
+                <span className="ml-auto text-[11px] font-normal text-muted">※閲覧数（再生数）の多い順</span>
               </p>
               <div className="grid flex-1 gap-3 md:grid-cols-3">
                 {r.top.map((p, i) => (
