@@ -1,12 +1,11 @@
 import Image from "next/image";
 import { ArrowRight, Megaphone, Play, Store } from "lucide-react";
-import { getCase } from "@/data/cases";
 import { getCreatorById, getVisibleCreators } from "@/data/creators";
 
 /**
  * トップ最上部の図解。
  * 「企業・飲食店 → MIRATSUMU が発信者をキャスティング → インフルエンサーがSNSで発信」の流れを示します。
- * 投稿例はPR実績（cases.ts）のデータを使用しています。
+ * 投稿例は発信者の投稿画像です（再生数などの実績値は表示しません）。
  */
 
 function Avatars({ size = 36 }: { size?: number }) {
@@ -40,8 +39,8 @@ function Step({ no, title, children }: { no: string; title: string; children: Re
 
 /** PC：右側の図解 */
 export function HeroVisual() {
-  const example = getCase("wagashi");
-  const creator = getCreatorById(example?.creatorId);
+  const example = { thumbnail: "/images/works/wagashi.jpg", title: "和菓子店のPRリール" };
+  const creator = getCreatorById("kenji-gourmet");
   return (
     <div className="relative hidden w-[500px] shrink-0 items-center gap-4 xl:flex">
       {/* 3ステップ */}
@@ -79,7 +78,7 @@ export function HeroVisual() {
             <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 to-transparent p-3 pt-10 text-white">
               <p className="flex items-center gap-1.5 text-[11px] font-bold">
                 <Play size={12} aria-hidden="true" fill="currentColor" />
-                {example.metric.value}再生
+                リール
               </p>
               {creator && <p className="mt-1 truncate text-[10px] text-white/80">{creator.name ?? creator.account}</p>}
             </div>

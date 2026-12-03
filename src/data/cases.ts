@@ -44,6 +44,22 @@ export type CaseStudy = {
   insight?: string;
   /** 投稿した発信者（creators.ts の id）。カードと詳細ページに表示 */
   creatorId?: string;
+  /** 複数の発信者を起用した場合（creators.ts の id） */
+  creatorIds?: string[];
+  /** 起用した発信者の表記（例: なまらグルメ／けんじグルメ／マイクロ15名） */
+  creatorsLabel?: string;
+  /** 実施期間 */
+  term?: string;
+  /** PR費用（税別などの表記を含める） */
+  cost?: string;
+  /** 投稿内容 */
+  postContent?: string;
+  /** 主要な数値（カードの下・詳細ページに並べて表示） */
+  stats?: { label: string; value: string }[];
+  /** 食べログアクセス数などのグラフ画像（public/images/works/） */
+  chart?: { src: string; width: number; height: number; title: string; caption?: string };
+  /** 投稿日（グラフの注記） */
+  timeline?: { date: string; label: string }[];
   /** 掲載する Instagram 投稿・リールの URL（公開投稿のみ） */
   instagram?: string[];
   published: boolean;
@@ -53,9 +69,87 @@ export type CaseStudy = {
 
 export const cases: CaseStudy[] = [
   {
+    slug: "tonkatsu-odori",
+    no: "01",
+    title: "とんかつ専門店（大通）の新店舗OPEN",
+    industry: "飲食店（とんかつ）",
+    product: "OPENメニュー",
+    summary:
+      "札幌・大通エリアのとんかつ専門店の新店舗OPENにあわせて、マイクロインフルエンサーとグルメインフルエンサーの投稿で認知拡大を図りました。",
+    term: "2026年10月23日〜11月26日",
+    challenge: "新店舗OPENの認知拡大",
+    creatorIds: ["namaragurume", "kenji-gourmet", "kitagohan"],
+    creatorsLabel: "なまらグルメ／けんじグルメ／きたごはん／マイクロ15名",
+    cost: "32万円（税別）",
+    metric: {
+      label: "大通エリアの食べログアクセス数",
+      value: "2位",
+      period: "2026年10月23日〜11月26日",
+    },
+    stats: [
+      { label: "OPEN1カ月間のフォロワー増加数", value: "+1000人" },
+      { label: "投稿を見た人の数", value: "40万人以上" },
+      { label: "予測に対しての売上", value: "予測比110%" },
+    ],
+    chart: {
+      src: "/images/works/tonkatsu-chart.jpg",
+      width: 2302,
+      height: 412,
+      title: "食べログアクセス数と投稿日",
+      caption: "投稿のたびにアクセスが伸び、大通エリアのアクセス数 2位",
+    },
+    timeline: [
+      { date: "10/22〜25", label: "マイクロ20名" },
+      { date: "11/2", label: "きたごはん" },
+      { date: "11/17", label: "けんじグルメ" },
+      { date: "11/26", label: "なまらグルメ" },
+    ],
+    result: "投稿のたびに食べログのアクセスが伸び、大通エリアの食べログアクセス数で2位となりました。",
+    published: true,
+    todo: ["マイクロの人数（資料内で15名と20名の表記あり）", "実施開始日（10/22と10/23の表記あり）"],
+  },
+  {
+    slug: "ramen-susukino",
+    no: "02",
+    title: "ラーメン店（すすきの）の期間限定商品",
+    industry: "飲食店（ラーメン）",
+    product: "期間限定商品",
+    summary:
+      "札幌・すすきののラーメン店の期間限定商品を、グルメインフルエンサーとマイクロインフルエンサーの投稿で告知しました。",
+    term: "2026年11月1日〜29日",
+    challenge: "期間限定商品の告知",
+    creatorIds: ["namaragurume", "kenji-gourmet"],
+    creatorsLabel: "なまらグルメ／けんじグルメ／マイクロ10名",
+    cost: "22万円（税別）",
+    metric: {
+      label: "1ヶ月累計販売杯数",
+      value: "600杯",
+      period: "2026年11月1日〜29日",
+    },
+    stats: [
+      { label: "1カ月間のフォロワー増加数", value: "+548人" },
+      { label: "投稿を見た人の数", value: "65万人" },
+      { label: "昨年に対しての売上", value: "昨年対比110%UP" },
+    ],
+    chart: {
+      src: "/images/works/ramen-chart.jpg",
+      width: 1760,
+      height: 412,
+      title: "食べログアクセス数と投稿日",
+    },
+    timeline: [
+      { date: "11/1", label: "けんじグルメ" },
+      { date: "11/7", label: "なまらグルメ" },
+      { date: "11/17〜29", label: "マイクロ10名" },
+    ],
+    result: "期間限定商品の1ヶ月累計販売杯数は600杯となりました。",
+    published: true,
+    todo: ["グラフの「一言コメント」の内容"],
+  },
+  {
     slug: "butter-cafe",
     thumbnail: "/images/works/butter-cafe.jpg",
-    no: "01",
+    no: "11",
     title: "バター専門カフェのPRリール",
     industry: "カフェ（バター専門店）",
     summary:
@@ -69,13 +163,13 @@ export const cases: CaseStudy[] = [
     result: "Instagramリールの再生回数は50万回となりました。",
     creatorId: "namaragurume",
     instagram: ["https://www.instagram.com/reel/DbM5zHupwUR/"],
-    published: true,
-    todo: [],
+    published: false,
+    todo: ["2026年12月、資料の事例2件に差し替えのため非掲載"],
   },
   {
     slug: "jingisukan",
     thumbnail: "/images/works/jingisukan.jpg",
-    no: "02",
+    no: "12",
     title: "ジンギスカン店のPRリール",
     industry: "飲食店（ジンギスカン）",
     summary:
@@ -89,13 +183,13 @@ export const cases: CaseStudy[] = [
     result: "Instagramリールの再生回数は40万回となりました。",
     creatorId: "kitagohan",
     instagram: ["https://www.instagram.com/reel/DdyNn5Uv0xq/"],
-    published: true,
+    published: false,
     todo: ["店名を記載するか"],
   },
   {
     slug: "wagashi",
     thumbnail: "/images/works/wagashi.jpg",
-    no: "03",
+    no: "13",
     title: "和菓子店のPRリール",
     industry: "和菓子店",
     summary:
@@ -109,7 +203,7 @@ export const cases: CaseStudy[] = [
     result: "Instagramリールの再生回数は120万回となりました。",
     creatorId: "kenji-gourmet",
     instagram: ["https://www.instagram.com/reel/DagYVwwTGyI/"],
-    published: true,
+    published: false,
     todo: ["店名を記載するか"],
   },
   {

@@ -45,7 +45,7 @@ export default function WorksPage() {
                 ))}
               </ul>
               <p className="mt-10 text-xs leading-relaxed text-muted">
-                ※再生回数はPR投稿が視聴された回数で、来店数や売上を示すものではありません。各事例の集計条件は詳細ページをご確認ください。
+                ※成果はPR以外の要因（季節、他の販促施策など）を含む場合があります。各事例の実施期間・条件は詳細ページをご確認ください。
               </p>
               <div className="mt-12 flex flex-col items-center gap-4 rounded-[28px] bg-mist p-8 text-center md:p-12">
                 <p className="text-lg font-bold md:text-xl">同じようなPRをご検討中の方へ</p>

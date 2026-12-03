@@ -43,7 +43,7 @@ export function WorksSection() {
                 ))}
               </Carousel>
               <p className="mt-6 text-xs leading-relaxed text-muted">
-                ※再生回数はPR投稿が視聴された回数で、来店数や売上を示すものではありません。各事例の集計条件は詳細ページをご確認ください。
+                ※成果はPR以外の要因（季節、他の販促施策など）を含む場合があります。各事例の実施期間・条件は詳細ページをご確認ください。
               </p>
             </>
           ) : (
