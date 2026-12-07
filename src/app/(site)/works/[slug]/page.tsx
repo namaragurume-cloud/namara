@@ -136,6 +136,11 @@ export default async function WorkDetailPage({ params }: Props) {
                 </span>
               )}
             </div>
+            {item.metric.note && (
+              <p className="mt-3 text-sm font-bold text-white/90 md:text-base">
+                {item.metric.note}
+              </p>
+            )}
             {item.metric.period && (
               <p className="mt-6 border-t border-white/30 pt-4 text-xs text-white/80">
                 {item.term ? "実施期間" : "測定単位・比較期間"}：

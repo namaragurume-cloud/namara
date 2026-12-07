@@ -30,9 +30,14 @@ export function CaseStudyCard({ item }: { item: CaseStudy }) {
         <div className="absolute inset-x-0 bottom-0 p-6 text-white">
           <p className="text-xs text-white/70">{item.metric.label}</p>
           {item.metric.value ? (
-            <p className="num mt-1 text-4xl font-extrabold md:text-5xl">
-              {item.metric.value}
-            </p>
+            <>
+              <p className="num mt-1 text-4xl font-extrabold md:text-5xl">
+                {item.metric.value}
+              </p>
+              {item.metric.note && (
+                <p className="mt-1.5 text-xs text-white/85">{item.metric.note}</p>
+              )}
+            </>
           ) : (
             <p className="mt-1 flex flex-wrap items-baseline gap-x-2 font-extrabold">
               <span className="num text-lg text-white/70">

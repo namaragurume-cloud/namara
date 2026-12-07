@@ -22,6 +22,8 @@ export type CaseMetric = {
   period?: string;
   /** 強調表示する倍率など（任意） */
   highlight?: string;
+  /** 数値の補足（例: ※約4坪の全8席スタンディングのお店） */
+  note?: string;
 };
 
 export type CaseStudy = {
@@ -102,6 +104,7 @@ export const cases: CaseStudy[] = [
     metric: {
       label: "1ヶ月累計販売杯数",
       value: "600杯",
+      note: "※約4坪の全8席スタンディングのお店",
     },
     stats: [
       { label: "1カ月間のフォロワー増加数", value: "+548人" },
