@@ -51,6 +51,10 @@ export type Creator = {
   published: boolean;
   /** "compact" は小さいカードでまとめて表示（主要メンバー以外のネットワーク発信者） */
   size?: "compact";
+  /** インバウンド枠（訪日客向けの発信者）。専用の枠に表示 */
+  inbound?: boolean;
+  /** カードに添える短いプロフィール（例: 韓国出身・札幌在住） */
+  profile?: string;
 };
 
 export const creators: Creator[] = [
@@ -406,6 +410,19 @@ export const creators: Creator[] = [
     areas: [],
     published: true,
     size: "compact",
+  },
+  {
+    id: "porori",
+    account: "pporo_lee",
+    name: "ポロリ",
+    image: "/images/creators/porori.jpg",
+    platform: "Instagram",
+    profileUrl: "https://www.instagram.com/pporo_lee/",
+    profile: "韓国出身・札幌在住",
+    genres: [],
+    areas: [],
+    inbound: true,
+    published: true,
   },
 ];
 

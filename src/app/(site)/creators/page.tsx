@@ -3,6 +3,7 @@ import { followerNote, showFollowerCounts, site } from "@/data/site";
 import { pageMetadata } from "@/lib/metadata";
 import { ScrollReveal } from "@/components/animation/ScrollReveal";
 import { CreatorList } from "@/components/sections/CreatorList";
+import { InboundCreators } from "@/components/sections/InboundCreators";
 import { FinalCTA } from "@/components/sections/FinalCTA";
 import { CreatorsEmpty } from "@/components/ui/CreatorsEmpty";
 import { CTAButton } from "@/components/ui/CTAButton";
@@ -20,7 +21,7 @@ export const metadata = pageMetadata({
 
 export default async function CreatorsPage() {
   const all = await getCreatorsWithFollowers();
-  const { creators, network } = splitCreators(all);
+  const { creators, network, inbound } = splitCreators(all);
   return (
     <>
       <PageHero
@@ -54,6 +55,7 @@ export default async function CreatorsPage() {
           {creators.length > 0 ? (
             <>
               <CreatorList creators={creators} network={network} />
+              <InboundCreators creators={inbound} />
               <p className="mt-10 text-xs leading-relaxed text-muted">
                 ※掲載しているのはネットワークの一部です。最終的な発信者のご提案は、目的やご予算、スケジュールを踏まえてMIRATSUMUが行います。
                 {showFollowerCounts && (

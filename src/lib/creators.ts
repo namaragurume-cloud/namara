@@ -24,13 +24,20 @@ export const PROMOTE_FOLLOWERS = 10000;
  * - 小さいカードの発信者でもフォロワー1万人以上なら大きいカードへ（フォロワー数の多い順で後ろに追加）
  * - 小さいカードはフォロワー数の多い順（数値なしは最後）
  */
-export function splitCreators(all: CreatorView[]): { creators: CreatorView[]; network: CreatorView[] } {
+export function splitCreators(all: CreatorView[]): {
+  creators: CreatorView[];
+  network: CreatorView[];
+  inbound: CreatorView[];
+} {
+  const inbound = all.filter((c) => c.inbound);
+  all = all.filter((c) => !c.inbound);
   const byFollowers = (a: CreatorView, b: CreatorView) => (b.followers ?? -1) - (a.followers ?? -1);
   const big = (c: CreatorView) => showFollowerCounts && c.followers !== undefined && c.followers >= PROMOTE_FOLLOWERS;
   const compact = all.filter((c) => c.size === "compact");
   return {
     creators: [...all.filter((c) => c.size !== "compact"), ...compact.filter(big).sort(byFollowers)],
     network: compact.filter((c) => !big(c)).sort(byFollowers),
+    inbound,
   };
 }
 

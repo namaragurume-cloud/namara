@@ -6,11 +6,12 @@ import { Carousel } from "@/components/ui/Carousel";
 import { CreatorCard } from "@/components/ui/CreatorCard";
 import { CreatorsEmpty } from "@/components/ui/CreatorsEmpty";
 import { CreatorMini } from "@/components/ui/CreatorMini";
+import { InboundCreators } from "@/components/sections/InboundCreators";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 
 export async function CreatorsSection() {
   const all = await getCreatorsWithFollowers();
-  const { creators, network } = splitCreators(all);
+  const { creators, network, inbound } = splitCreators(all);
   return (
     <section aria-label="インフルエンサー紹介" className="section overflow-hidden bg-mist">
       <div className="container-x">
@@ -57,6 +58,9 @@ export async function CreatorsSection() {
           ) : (
             <CreatorsEmpty location="home_creators_empty" />
           )}
+        </ScrollReveal>
+        <ScrollReveal>
+          <InboundCreators creators={inbound} />
         </ScrollReveal>
         <ScrollReveal>
           {network.length > 0 && (

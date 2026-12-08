@@ -20,9 +20,18 @@ export function CreatorCard({ creator }: { creator: CreatorView }) {
             className="object-cover transition-transform duration-700 ease-out-expo group-hover:scale-105"
           />
         ) : (
-          <div className="grid h-full place-items-center text-ink/20" role="img" aria-label="プロフィール画像（未設定）">
+          <div
+            className="grid h-full place-items-center text-ink/20"
+            role="img"
+            aria-label="プロフィール画像（未設定）"
+          >
             <UserRound size={72} strokeWidth={1.2} />
           </div>
+        )}
+        {creator.inbound && (
+          <span className="absolute top-2.5 left-2.5 rounded-full bg-ink/85 px-2.5 py-1 text-[10px] font-bold tracking-wider text-white backdrop-blur sm:top-3 sm:left-3 sm:px-3">
+            INBOUND
+          </span>
         )}
         {!creator.published && (
           <span className="absolute top-3 left-3 rounded-full bg-brand px-3 py-1 text-[10px] font-bold text-white">
@@ -33,6 +42,11 @@ export function CreatorCard({ creator }: { creator: CreatorView }) {
 
       <div className="flex flex-1 flex-col p-3.5 sm:p-6">
         <p className="text-sm leading-snug font-bold sm:text-lg">{label}</p>
+        {creator.profile && (
+          <p className="mt-1 text-[11px] text-ink/70 sm:text-sm">
+            {creator.profile}
+          </p>
+        )}
         <a
           href={creator.profileUrl}
           target="_blank"
@@ -41,14 +55,24 @@ export function CreatorCard({ creator }: { creator: CreatorView }) {
         >
           <InstagramIcon size={13} className="shrink-0" />
           <span className="truncate">@{creator.account}</span>
-          <ArrowUpRight size={13} aria-hidden="true" className="hidden shrink-0 sm:block" />
-          <span className="sr-only">（{creator.platform}を新しいタブで開きます）</span>
+          <ArrowUpRight
+            size={13}
+            aria-hidden="true"
+            className="hidden shrink-0 sm:block"
+          />
+          <span className="sr-only">
+            （{creator.platform}を新しいタブで開きます）
+          </span>
         </a>
 
         {showFollowerCounts && creator.followers !== undefined && (
           <p className="mt-3 flex items-baseline gap-1 sm:mt-5 sm:gap-1.5">
-            <span className="num text-xl font-extrabold sm:text-3xl">{formatFollowers(creator.followers)}</span>
-            <span className="text-[11px] text-muted sm:text-xs">フォロワー</span>
+            <span className="num text-xl font-extrabold sm:text-3xl">
+              {formatFollowers(creator.followers)}
+            </span>
+            <span className="text-[11px] text-muted sm:text-xs">
+              フォロワー
+            </span>
           </p>
         )}
 
@@ -62,7 +86,10 @@ export function CreatorCard({ creator }: { creator: CreatorView }) {
         {creator.genres.length > 0 && (
           <ul className="mt-3 flex flex-wrap gap-2" aria-label="得意ジャンル">
             {creator.genres.map((g) => (
-              <li key={g} className="rounded-full bg-mist px-3 py-1 text-xs font-semibold">
+              <li
+                key={g}
+                className="rounded-full bg-mist px-3 py-1 text-xs font-semibold"
+              >
                 {g}
               </li>
             ))}
@@ -98,7 +125,11 @@ export function CreatorCard({ creator }: { creator: CreatorView }) {
         >
           <span className="sm:hidden">この発信者で相談</span>
           <span className="hidden sm:inline">この発信者を含めて相談する</span>
-          <ArrowRight size={16} aria-hidden="true" className="shrink-0 transition-transform group-hover/btn:translate-x-1" />
+          <ArrowRight
+            size={16}
+            aria-hidden="true"
+            className="shrink-0 transition-transform group-hover/btn:translate-x-1"
+          />
         </TrackedLink>
       </div>
     </article>
