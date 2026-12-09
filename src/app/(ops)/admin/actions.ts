@@ -1016,6 +1016,23 @@ export async function saveProposalText(id: string, fd: FormData) {
   );
 }
 
+/** 見積もりの割引（すべてのプランに同じ割引をかける） */
+export async function saveProposalDiscount(id: string, fd: FormData) {
+  await requireAdmin();
+  const kind = str(fd, "kind");
+  const value = Math.floor(Number(str(fd, "value")));
+  if (!kind) {
+    await db.update("proposals", id, (p) => ({ ...p, discount: undefined, updatedAt: nowIso() }));
+    back(`/admin/proposals/${id}`, "割引をなしにしました");
+  }
+  if (kind !== "percent" && kind !== "yen") back(`/admin/proposals/${id}`, "!割引のしかたを選んでください");
+  if (!Number.isFinite(value) || value <= 0) back(`/admin/proposals/${id}`, "!割引の数字を入力してください");
+  if (kind === "percent" && value > 100) back(`/admin/proposals/${id}`, "!%引きは100以下で入力してください");
+  const label = optStr(fd, "label")?.slice(0, 30);
+  await db.update("proposals", id, (p) => ({ ...p, discount: { kind: kind as "percent" | "yen", value, label }, updatedAt: nowIso() }));
+  back(`/admin/proposals/${id}`, `割引（${kind === "percent" ? `${value}%引き` : `${value.toLocaleString("ja-JP")}円引き`}）を保存しました。料金表に反映されています`);
+}
+
 export async function sendProposal(id: string, manual: boolean) {
   await requireAdmin();
   const p = await db.get("proposals", id);

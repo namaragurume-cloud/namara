@@ -105,7 +105,7 @@ export default async function ProposalsPage({ searchParams }: { searchParams: Pr
         ) : (
           <ul className="divide-y divide-line">
             {list.map((p) => {
-              const plan = buildPlan(p.creatorIds.map((id) => cMap.get(id)).filter((c): c is NonNullable<typeof c> => Boolean(c)), settings, undefined, { people: p.microPeople });
+              const plan = buildPlan(p.creatorIds.map((id) => cMap.get(id)).filter((c): c is NonNullable<typeof c> => Boolean(c)), settings, undefined, { people: p.microPeople }, p.discount);
               return (
                 <li key={p.id}>
                   <Link href={`/admin/proposals/${p.id}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5 hover:opacity-80">

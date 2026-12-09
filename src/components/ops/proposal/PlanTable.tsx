@@ -29,7 +29,7 @@ export function PlanTable({ plan, title, taxRate, compact }: { plan: Plan; title
                       {l.micro.people}名
                     </span>
                   )}
-                  <span className="min-w-0">
+                  <span className={`min-w-0 ${l.discount ? "font-bold text-rose-600" : ""}`}>
                     {l.label}
                     {l.sub && !compact && <span className="block text-xs text-muted">{l.sub}</span>}
                     {l.reach && (
@@ -54,7 +54,7 @@ export function PlanTable({ plan, title, taxRate, compact }: { plan: Plan; title
                   </span>
                 </span>
               </td>
-              <td className="whitespace-nowrap px-4 py-2 text-right">{yen(l.amount)}</td>
+              <td className={`whitespace-nowrap px-4 py-2 text-right ${l.discount ? "font-bold text-rose-600" : ""}`}>{l.discount ? `−${yen(-l.amount)}` : yen(l.amount)}</td>
             </tr>
           ))}
           <tr className="border-b border-[#eef1f5] text-muted">

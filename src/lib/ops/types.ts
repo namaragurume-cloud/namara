@@ -361,6 +361,8 @@ export type ProposalText = {
   lightPlan?: { creatorIds: string[]; reason?: string; microPeople?: number };
 };
 
+export type ProposalDiscount = { kind: "percent" | "yen"; value: number; label?: string };
+
 /** 飲食店への提案 */
 export type Proposal = {
   id: string;
@@ -370,6 +372,8 @@ export type Proposal = {
   microPeople?: number;
   /** あなたのメモ（提案の狙い・お店の要望など。お店には見えません） */
   request?: string;
+  /** 割引（すべてのプランに同じ割引をかける。percent＝小計の〇%引き、yen＝〇円引き・税別） */
+  discount?: ProposalDiscount;
   text?: ProposalText;
   shareToken: string;
   sentAt?: string;
