@@ -31,7 +31,7 @@ export function PlanTable({ plan, title, taxRate, compact }: { plan: Plan; title
                   )}
                   <span className={`min-w-0 ${l.discount ? "font-bold text-rose-600" : ""}`}>
                     {l.label}
-                    {l.sub && !compact && <span className="block text-xs text-muted">{l.sub}</span>}
+                    {l.sub && (!compact || l.extra) && <span className="block text-xs text-muted">{l.sub}</span>}
                     {l.reach && (
                       <span className="block text-xs font-bold text-emerald-700">
                         予想リーチ 約{fmtReach(l.reach.value)}人

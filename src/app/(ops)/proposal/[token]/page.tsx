@@ -33,9 +33,9 @@ export default async function ProposalDoc({ params }: { params: Promise<{ token:
   const creators = p.creatorIds.map((id) => cMap.get(id)).filter((c): c is Creator => Boolean(c));
   const reach = settings.showReach !== false ? await reachEstimates() : undefined;
   const micro = { people: p.microPeople, perPerson: microReachPerPerson(all, reach) };
-  const plan = buildPlan(creators, settings, reach, micro, p.discount);
+  const plan = buildPlan(creators, settings, reach, micro, p.discount, p.extras);
   const lightCreators = creators.filter((c) => p.text?.lightPlan?.creatorIds.includes(c.id));
-  const light = p.text?.lightPlan ? buildPlan(lightCreators, settings, reach, { ...micro, people: lightMicroOf(p) }, p.discount) : null;
+  const light = p.text?.lightPlan ? buildPlan(lightCreators, settings, reach, { ...micro, people: lightMicroOf(p) }, p.discount, p.extras) : null;
   const plans = [{ name: light ? "プランA" : "", plan }, ...(light ? [{ name: "プランB", plan: light }] : [])].filter((x) => x.plan.reach);
 
   return (

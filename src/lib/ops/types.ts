@@ -363,6 +363,19 @@ export type ProposalText = {
 
 export type ProposalDiscount = { kind: "percent" | "yen"; value: number; label?: string };
 
+/** 発信者のPR費用とは別にかかる費用（例：商品代金 3,000円 × 10名分） */
+export type ProposalExtra = {
+  label: string;
+  /** 単価（税別・円） */
+  unitPrice: number;
+  /** 数量（perPerson のときは使わない） */
+  qty: number;
+  /** 単位（名分・個・式など） */
+  unit?: string;
+  /** 数量を発信者の人数（マイクロ調整の人数を含む）に合わせる。プランBは自動でプランBの人数になる */
+  perPerson?: boolean;
+};
+
 /** 飲食店への提案 */
 export type Proposal = {
   id: string;
@@ -374,6 +387,8 @@ export type Proposal = {
   request?: string;
   /** 割引（すべてのプランに同じ割引をかける。percent＝小計の〇%引き、yen＝〇円引き・税別） */
   discount?: ProposalDiscount;
+  /** PR費用とは別にかかる費用（すべてのプランに入る。割引の対象外） */
+  extras?: ProposalExtra[];
   text?: ProposalText;
   shareToken: string;
   sentAt?: string;

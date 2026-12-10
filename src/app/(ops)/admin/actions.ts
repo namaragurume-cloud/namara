@@ -44,7 +44,7 @@ import { msg as tmsg } from "@/lib/ops/templates";
 import { templateDefs, TEMPLATE_KEYS, unknownPlaceholders, type TemplateKey } from "@/data/ops-templates";
 import { assignmentUrl, creatorPortalUrl } from "@/lib/ops/urls";
 import { findSlot, flexDates, flexSlotId, flexTimes, isFlex } from "@/lib/ops/slots";
-import type { Assignment, Campaign, Creator, FlexSchedule, Insight, Platform, Restaurant, Slot } from "@/lib/ops/types";
+import type { Assignment, Campaign, Creator, FlexSchedule, Insight, Platform, ProposalExtra, Restaurant, Slot } from "@/lib/ops/types";
 import { newLinkCode, newToken, nowIso, shortId } from "@/lib/ops/util";
 import { isRateLimited } from "@/lib/spam";
 import { jstDate, toInstagramUrl } from "@/lib/ops/dates";
@@ -1031,6 +1031,31 @@ export async function saveProposalDiscount(id: string, fd: FormData) {
   const label = optStr(fd, "label")?.slice(0, 30);
   await db.update("proposals", id, (p) => ({ ...p, discount: { kind: kind as "percent" | "yen", value, label }, updatedAt: nowIso() }));
   back(`/admin/proposals/${id}`, `割引（${kind === "percent" ? `${value}%引き` : `${value.toLocaleString("ja-JP")}円引き`}）を保存しました。料金表に反映されています`);
+}
+
+/** PR費用とは別にかかる費用（項目・単価・数量） */
+export async function saveProposalExtras(id: string, fd: FormData) {
+  await requireAdmin();
+  const path = `/admin/proposals/${id}`;
+  const labels = fd.getAll("extraLabel").map(String);
+  const prices = fd.getAll("extraUnitPrice").map(String);
+  const qtys = fd.getAll("extraQty").map(String);
+  const units = fd.getAll("extraUnit").map(String);
+  const per = fd.getAll("extraPerPerson").map(String);
+  const extras: ProposalExtra[] = [];
+  for (let i = 0; i < labels.length && extras.length < 10; i++) {
+    const label = labels[i].trim().slice(0, 40);
+    const unitPrice = Math.floor(Number(prices[i]));
+    const perPerson = per[i] === "1";
+    const qty = perPerson ? 0 : Math.floor(Number(qtys[i]));
+    if (!label && !prices[i]?.trim()) continue; // 空の行
+    if (!label) back(path, "!項目の名前を入れてください");
+    if (!Number.isFinite(unitPrice) || unitPrice <= 0) back(path, `!「${label}」の単価を入れてください`);
+    if (!perPerson && (!Number.isFinite(qty) || qty <= 0)) back(path, `!「${label}」の数量を入れてください`);
+    extras.push({ label, unitPrice, qty, unit: units[i]?.trim().slice(0, 10) || undefined, perPerson: perPerson || undefined });
+  }
+  await db.update("proposals", id, (p) => ({ ...p, extras: extras.length ? extras : undefined, updatedAt: nowIso() }));
+  back(path, extras.length ? `別途費用（${extras.length}項目）を保存しました。料金表に反映されています` : "別途費用をなしにしました");
 }
 
 export async function sendProposal(id: string, manual: boolean) {
