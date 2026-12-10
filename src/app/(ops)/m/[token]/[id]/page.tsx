@@ -174,78 +174,89 @@ export default async function AssignmentPage({ params, searchParams }: { params:
               </fieldset>
             )}
             {locked && <input type="hidden" name="answer" value="yes" />}
-            {!locked && isFlex(c) && (
-              <fieldset>
-                <legend className="mb-1 text-sm font-bold">ご希望の撮影日時を選んでください（第3希望まで）</legend>
-                <p className="mb-2 text-xs leading-relaxed text-muted">
-                  撮影できる期間：{describeFlex(c.flex!)}
-                  <br />
-                  第1希望から順に調整して、撮影日時をご連絡します。第2・第3希望は空欄でもOKです（見送る場合は選ばなくてOK）。
-                </p>
-                <div className="space-y-2">
-                  {[0, 1, 2].map((n) => {
-                    const cur = findSlot(c, a.availableSlotIds[n]);
-                    return (
-                      <div key={n} className="grid grid-cols-[4.5rem_1fr_6.5rem] items-center gap-2">
-                        <span className="text-sm font-bold">第{n + 1}希望</span>
-                        <select name={`pref${n}Date`} defaultValue={cur?.date ?? ""} className={inputClass} aria-label={`第${n + 1}希望の日付`}>
-                          <option value="">日付を選ぶ</option>
-                          {flexDates(c.flex!, today).map((d) => (
-                            <option key={d} value={d}>
-                              {fmtDate(d)}
-                            </option>
-                          ))}
-                        </select>
-                        <select name={`pref${n}Time`} defaultValue={cur?.start ?? ""} className={inputClass} aria-label={`第${n + 1}希望の時刻`}>
-                          <option value="">時刻</option>
-                          {flexTimes(c.flex!).map((t) => (
-                            <option key={t} value={t}>
-                              {t}〜
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                    );
-                  })}
-                </div>
-              </fieldset>
+            {!locked && (
+              <DaySection n={1} tone="brand" title="撮影日" sub="お店に行って撮影する日">
+              {isFlex(c) && (
+                <fieldset>
+                  <legend className="mb-1 text-sm font-bold">ご希望の撮影日時を選んでください（第3希望まで）</legend>
+                  <p className="mb-2 text-xs leading-relaxed text-muted">
+                    撮影できる期間：{describeFlex(c.flex!)}
+                    <br />
+                    第1希望から順に調整して、撮影日時をご連絡します。第2・第3希望は空欄でもOKです（見送る場合は選ばなくてOK）。
+                  </p>
+                  <div className="space-y-2">
+                    {[0, 1, 2].map((n) => {
+                      const cur = findSlot(c, a.availableSlotIds[n]);
+                      return (
+                        <div key={n} className="grid grid-cols-[4.5rem_1fr_6.5rem] items-center gap-2">
+                          <span className="text-sm font-bold">第{n + 1}希望</span>
+                          <select name={`pref${n}Date`} defaultValue={cur?.date ?? ""} className={inputClass} aria-label={`第${n + 1}希望の日付`}>
+                            <option value="">日付を選ぶ</option>
+                            {flexDates(c.flex!, today).map((d) => (
+                              <option key={d} value={d}>
+                                {fmtDate(d)}
+                              </option>
+                            ))}
+                          </select>
+                          <select name={`pref${n}Time`} defaultValue={cur?.start ?? ""} className={inputClass} aria-label={`第${n + 1}希望の時刻`}>
+                            <option value="">時刻</option>
+                            {flexTimes(c.flex!).map((t) => (
+                              <option key={t} value={t}>
+                                {t}〜
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </fieldset>
+              )}
+              {!isFlex(c) && sameTime && (
+                <fieldset>
+                  <legend className="mb-1 text-sm font-bold">撮影に行ける日をすべて選んでください</legend>
+                  <p className="mb-2 text-xs text-muted">
+                    時間はどの日も <b className="text-ink">{sameTime}</b> です。赤い日から、行ける日をすべてタップしてください。選んだ中から撮影日を決めてご連絡します（見送る場合は選ばなくてOK）。
+                  </p>
+                  <DateCalendar
+                    name="slot"
+                    mode="multi"
+                    initial={c.slots.filter((s) => a.availableSlotIds.includes(s.id)).map((s) => s.date)}
+                    allowed={c.slots.map((s) => s.date)}
+                    values={Object.fromEntries(c.slots.map((s) => [s.date, s.id]))}
+                    today={today}
+                    selectedLabel="選んだ撮影日"
+                  />
+                </fieldset>
+              )}
+              {!isFlex(c) && !sameTime && (
+                <fieldset>
+                  <legend className="mb-1 text-sm font-bold">撮影に行ける日時をすべて選んでください</legend>
+                  <p className="mb-2 text-xs text-muted">選んだ中から撮影日を決めてご連絡します（見送る場合は選ばなくてOK）。</p>
+                  <div className="space-y-1.5">
+                    {c.slots.map((s) => (
+                      <label key={s.id} className="flex items-center gap-3 rounded-xl border border-line bg-white px-3 py-3 has-[:checked]:border-brand has-[:checked]:bg-brand/5">
+                        <input type="checkbox" name="slot" value={s.id} defaultChecked={a.availableSlotIds.includes(s.id)} disabled={s.date < today} className="size-5 accent-[var(--brand)]" />
+                        <span className="font-bold">{fmtSlot(s)}</span>
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
+              )}
+              </DaySection>
             )}
-            {!locked && !isFlex(c) && sameTime && (
-              <fieldset>
-                <legend className="mb-1 text-sm font-bold">参加できる日をすべて選んでください</legend>
-                <p className="mb-2 text-xs text-muted">
-                  時間はどの日も <b className="text-ink">{sameTime}</b> です。色のついた日から、参加できる日をすべてタップしてください。選んだ中から撮影日を決めてご連絡します（見送る場合は選ばなくてOK）。
-                </p>
-                <DateCalendar
-                  name="slot"
-                  mode="multi"
-                  initial={c.slots.filter((s) => a.availableSlotIds.includes(s.id)).map((s) => s.date)}
-                  allowed={c.slots.map((s) => s.date)}
-                  values={Object.fromEntries(c.slots.map((s) => [s.date, s.id]))}
-                  today={today}
-                  rangeTool
-                />
-              </fieldset>
-            )}
-            {!locked && !isFlex(c) && !sameTime && (
-              <fieldset>
-                <legend className="mb-1 text-sm font-bold">参加できる日時をすべて選んでください</legend>
-                <p className="mb-2 text-xs text-muted">選んだ中から撮影日を決めてご連絡します（見送る場合は選ばなくてOK）。</p>
-                <div className="space-y-1.5">
-                  {c.slots.map((s) => (
-                    <label key={s.id} className="flex items-center gap-3 rounded-xl border border-line bg-white px-3 py-3 has-[:checked]:border-brand has-[:checked]:bg-brand/5">
-                      <input type="checkbox" name="slot" value={s.id} defaultChecked={a.availableSlotIds.includes(s.id)} disabled={s.date < today} className="size-5 accent-[var(--brand)]" />
-                      <span className="font-bold">{fmtSlot(s)}</span>
-                    </label>
-                  ))}
-                </div>
-              </fieldset>
-            )}
-            <Field label="投稿日" required={Boolean(c.postDates?.length) && !locked} hint={c.postDates?.length ? "色のついた日から、投稿する日を1日選んでください（参加する場合）" : "投稿する日を選んでください"}>
-              <span className="block">
-                <DateCalendar name="plannedPostDate" mode="single" initial={a.plannedPostDate ? [a.plannedPostDate] : []} allowed={c.postDates?.length ? c.postDates : undefined} today={today} />
-              </span>
-            </Field>
+            <DaySection n={locked ? undefined : 2} tone="sky" title="投稿日" sub="SNSに投稿する日（撮影日とは別です）" required={Boolean(c.postDates?.length) && !locked}>
+              <p className="text-xs text-muted">{c.postDates?.length ? "青い日から、投稿する日を1日選んでください（参加する場合）。" : "投稿する日を選んでください。"}</p>
+              <DateCalendar
+                name="plannedPostDate"
+                mode="single"
+                initial={a.plannedPostDate ? [a.plannedPostDate] : []}
+                allowed={c.postDates?.length ? c.postDates : undefined}
+                today={today}
+                tone="sky"
+                selectedLabel="選んだ投稿日"
+              />
+            </DaySection>
             <fieldset>
               <legend className="mb-2 text-sm font-bold">何名で来店しますか？</legend>
               <div className="grid grid-cols-2 gap-2">
@@ -375,5 +386,23 @@ export default async function AssignmentPage({ params, searchParams }: { params:
       )}
     </div>
     </>
+  );
+}
+
+/** 撮影日・投稿日の入力のまとまり（色と見出しで見分けやすく） */
+function DaySection({ n, tone, title, sub, required, children }: { n?: number; tone: "brand" | "sky"; title: string; sub: string; required?: boolean; children: React.ReactNode }) {
+  const c = tone === "brand" ? { box: "border-brand/40 bg-brand/[0.03]", pill: "bg-brand" } : { box: "border-sky-300 bg-sky-50/60", pill: "bg-sky-700" };
+  return (
+    <section className={`space-y-3 rounded-2xl border-2 p-3 ${c.box}`}>
+      <div className="flex flex-wrap items-center gap-2">
+        <span className={`rounded-full px-3 py-1 text-sm font-extrabold text-white ${c.pill}`}>
+          {n === 1 ? "① " : n === 2 ? "② " : ""}
+          {title}
+        </span>
+        <span className="text-sm font-bold">{sub}</span>
+        {required && <span className="text-xs font-bold text-brand">必須</span>}
+      </div>
+      {children}
+    </section>
   );
 }
