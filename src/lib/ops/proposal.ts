@@ -115,8 +115,7 @@ export function buildPlan(
   if (s.directionFee > 0) lines.push({ label: s.directionFeeLabel || "ディレクション費", amount: s.directionFee });
   const listSubtotal = lines.reduce((n, l) => n + l.amount, 0);
   const off = discountAmount(listSubtotal, discount);
-  if (off > 0) lines.push({ label: discountLabel(discount!), amount: -off, discount: true });
-  // 別途費用は割引のあとに足す（割引の対象外）
+  // 別途費用は割引の対象外（%引きは PR費用・ディレクション費の分だけから計算）
   const people = creators.length + (mo?.people ?? 0);
   let extraSum = 0;
   for (const x of extras ?? []) {
@@ -126,6 +125,8 @@ export function buildPlan(
     extraSum += amount;
     lines.push({ label: x.label, sub: `${yen(x.unitPrice)} × ${qty.toLocaleString("ja-JP")}${x.unit ?? ""}`, amount, extra: true });
   }
+  // 割引の行は明細の最後（小計の直前）に出す
+  if (off > 0) lines.push({ label: discountLabel(discount!), amount: -off, discount: true });
   const subtotal = listSubtotal - off + extraSum;
   const tax = Math.floor((subtotal * s.taxRate) / 100);
   return {
