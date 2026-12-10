@@ -7,6 +7,11 @@ import { buttonClass, inputClass } from "./ui";
 
 const WEEK = ["日", "月", "火", "水", "木", "金", "土"];
 
+const TONES = {
+  brand: { sel: "bg-brand font-bold text-white", allowed: "bg-brand/10 font-bold text-brand hover:bg-brand/20" },
+  sky: { sel: "bg-sky-700 font-bold text-white", allowed: "bg-sky-100 font-bold text-sky-800 hover:bg-sky-200" },
+} as const;
+
 const ymd = (y: number, m: number, d: number) => `${y}-${String(m + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
 
 /**
@@ -24,6 +29,8 @@ export function DateCalendar({
   allowPast,
   rangeTool,
   values,
+  tone = "brand",
+  selectedLabel = "選択中",
 }: {
   name: string;
   mode: "multi" | "single";
@@ -37,7 +44,12 @@ export function DateCalendar({
   rangeTool?: boolean;
   /** 送信する値を日付から置き換える（日付 → 値）。発信者が候補日を日付で選ぶときなど */
   values?: Record<string, string>;
+  /** 色（撮影日と投稿日を見分けやすくする） */
+  tone?: "brand" | "sky";
+  /** 選んだ日の一覧の見出し */
+  selectedLabel?: string;
 }) {
+  const T = TONES[tone];
   const [selected, setSelected] = useState<string[]>([...new Set(initial)].sort());
   const start = (selected[0] ?? allowed?.find((d) => d >= today) ?? allowed?.[0] ?? today).slice(0, 7);
   const [month, setMonth] = useState(start); // YYYY-MM
@@ -76,9 +88,9 @@ export function DateCalendar({
         <div className="mb-3 space-y-2 rounded-lg bg-mist p-2">
           <p className="text-xs font-bold">期間でまとめて選ぶ</p>
           <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-1.5">
-            <input type="date" aria-label="期間の開始日" value={range.from} onChange={(e) => setRange({ from: e.target.value, to: range.to || e.target.value })} className={inputClass} />
+            <input type="date" aria-label="期間の開始日" value={range.from} onChange={(e) => setRange({ from: e.target.value, to: range.to || e.target.value })} className={cn(inputClass, "min-w-0")} />
             <span className="text-xs">〜</span>
-            <input type="date" aria-label="期間の終了日" value={range.to} min={range.from || undefined} onChange={(e) => setRange({ ...range, to: e.target.value })} className={inputClass} />
+            <input type="date" aria-label="期間の終了日" value={range.to} min={range.from || undefined} onChange={(e) => setRange({ ...range, to: e.target.value })} className={cn(inputClass, "min-w-0")} />
           </div>
           <div className="flex flex-wrap gap-1.5">
             <button type="button" onClick={selectRange} disabled={!range.from || !range.to || range.from > range.to} className={buttonClass("primary", "sm")}>
@@ -127,7 +139,7 @@ export function DateCalendar({
               aria-label={fmtDate(d)}
               className={cn(
                 "num aspect-square rounded-lg text-sm",
-                isSel ? "bg-brand font-bold text-white" : disabled ? "text-zinc-300" : allowedSet ? "bg-brand/10 font-bold text-brand hover:bg-brand/20" : "hover:bg-mist",
+                isSel ? T.sel : disabled ? "text-zinc-300" : allowedSet ? T.allowed : "hover:bg-mist",
                 d === today && !isSel && "ring-1 ring-inset ring-zinc-400",
               )}
             >
@@ -139,7 +151,7 @@ export function DateCalendar({
       <p className="mt-2 text-xs text-muted">
         {selected.length ? (
           <>
-            選択中：<b className="text-ink">{selected.map(fmtDate).join("・")}</b>
+            {selectedLabel}：<b className="text-ink">{selected.map(fmtDate).join("・")}</b>
           </>
         ) : mode === "multi" ? (
           "日付をタップして選んでください（複数選べます）"
