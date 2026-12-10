@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { fmtDate } from "@/lib/ops/dates";
 import { cn } from "@/lib/utils";
+import { buttonClass, inputClass } from "./ui";
 
 const WEEK = ["日", "月", "火", "水", "木", "金", "土"];
 
@@ -21,6 +22,8 @@ export function DateCalendar({
   allowed,
   today,
   allowPast,
+  rangeTool,
+  values,
 }: {
   name: string;
   mode: "multi" | "single";
@@ -30,6 +33,10 @@ export function DateCalendar({
   today: string;
   /** 過去の日付も選べるようにする（実施済みの案件を登録するとき） */
   allowPast?: boolean;
+  /** 「〇日〜〇日」をまとめて選ぶ欄と「すべて解除」を出す（multi のとき） */
+  rangeTool?: boolean;
+  /** 送信する値を日付から置き換える（日付 → 値）。発信者が候補日を日付で選ぶときなど */
+  values?: Record<string, string>;
 }) {
   const [selected, setSelected] = useState<string[]>([...new Set(initial)].sort());
   const start = (selected[0] ?? allowed?.find((d) => d >= today) ?? allowed?.[0] ?? today).slice(0, 7);
@@ -43,14 +50,48 @@ export function DateCalendar({
     const d = new Date(Date.UTC(y, m + delta, 1));
     setMonth(`${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`);
   };
+  const [range, setRange] = useState({ from: "", to: "" });
+  const selectRange = () => {
+    if (!range.from || !range.to || range.from > range.to) return;
+    const add: string[] = [];
+    const d = new Date(`${range.from}T00:00:00Z`);
+    const end = new Date(`${range.to}T00:00:00Z`);
+    for (let i = 0; d <= end && i < 400; i++) {
+      const v = d.toISOString().slice(0, 10);
+      if ((!allowedSet || allowedSet.has(v)) && (allowPast || v >= today)) add.push(v);
+      d.setUTCDate(d.getUTCDate() + 1);
+    }
+    setSelected((cur) => [...new Set([...cur, ...add])].sort());
+    setMonth(range.from.slice(0, 7));
+  };
   const toggle = (d: string) =>
     setSelected((cur) => (mode === "single" ? (cur[0] === d ? [] : [d]) : cur.includes(d) ? cur.filter((x) => x !== d) : [...cur, d].sort()));
 
   return (
     <div className="rounded-xl border border-line bg-white p-3">
       {selected.map((d) => (
-        <input key={d} type="hidden" name={name} value={d} />
+        <input key={d} type="hidden" name={name} value={values ? (values[d] ?? "") : d} />
       ))}
+      {rangeTool && mode === "multi" && (
+        <div className="mb-3 space-y-2 rounded-lg bg-mist p-2">
+          <p className="text-xs font-bold">期間でまとめて選ぶ</p>
+          <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-1.5">
+            <input type="date" aria-label="期間の開始日" value={range.from} onChange={(e) => setRange({ from: e.target.value, to: range.to || e.target.value })} className={inputClass} />
+            <span className="text-xs">〜</span>
+            <input type="date" aria-label="期間の終了日" value={range.to} min={range.from || undefined} onChange={(e) => setRange({ ...range, to: e.target.value })} className={inputClass} />
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            <button type="button" onClick={selectRange} disabled={!range.from || !range.to || range.from > range.to} className={buttonClass("primary", "sm")}>
+              この期間をすべて選ぶ
+            </button>
+            {selected.length > 0 && (
+              <button type="button" onClick={() => setSelected([])} className={buttonClass("outline", "sm")}>
+                選択をすべて解除
+              </button>
+            )}
+          </div>
+        </div>
+      )}
       <div className="mb-2 flex items-center justify-between">
         <button type="button" onClick={() => move(-1)} className="rounded-lg px-3 py-1 text-lg font-bold hover:bg-mist" aria-label="前の月">
           ‹

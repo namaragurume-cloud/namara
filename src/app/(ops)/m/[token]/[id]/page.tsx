@@ -33,6 +33,9 @@ export default async function AssignmentPage({ params, searchParams }: { params:
   const r = await db.get("restaurants", c.restaurantId);
   const today = jstDate();
   const locked = Boolean(a.confirmedNotifiedAt);
+  // 候補日が1日1枠で、時間がどの日も同じなら、発信者は日付だけをカレンダーで選ぶ（候補が2つ以上のとき）
+  const slotTimes = new Set(c.slots.map((s) => `${s.start}${s.end ? `〜${s.end}` : ""}`));
+  const sameTime = c.slots.length >= 2 && slotTimes.size === 1 && new Set(c.slots.map((s) => s.date)).size === c.slots.length ? [...slotTimes][0] : null;
   const closed = Boolean(c.reportSentAt);
   const confirmed = a.status === "accepted" && a.confirmedSlotId && locked;
   const reshootPending = Boolean(a.reshootAt && a.reshootAt === a.rescheduleRequestedAt);
@@ -207,7 +210,24 @@ export default async function AssignmentPage({ params, searchParams }: { params:
                 </div>
               </fieldset>
             )}
-            {!locked && !isFlex(c) && (
+            {!locked && !isFlex(c) && sameTime && (
+              <fieldset>
+                <legend className="mb-1 text-sm font-bold">参加できる日をすべて選んでください</legend>
+                <p className="mb-2 text-xs text-muted">
+                  時間はどの日も <b className="text-ink">{sameTime}</b> です。色のついた日から、参加できる日をすべてタップしてください。選んだ中から撮影日を決めてご連絡します（見送る場合は選ばなくてOK）。
+                </p>
+                <DateCalendar
+                  name="slot"
+                  mode="multi"
+                  initial={c.slots.filter((s) => a.availableSlotIds.includes(s.id)).map((s) => s.date)}
+                  allowed={c.slots.map((s) => s.date)}
+                  values={Object.fromEntries(c.slots.map((s) => [s.date, s.id]))}
+                  today={today}
+                  rangeTool
+                />
+              </fieldset>
+            )}
+            {!locked && !isFlex(c) && !sameTime && (
               <fieldset>
                 <legend className="mb-1 text-sm font-bold">参加できる日時をすべて選んでください</legend>
                 <p className="mb-2 text-xs text-muted">選んだ中から撮影日を決めてご連絡します（見送る場合は選ばなくてOK）。</p>
