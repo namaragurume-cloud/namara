@@ -1,7 +1,7 @@
 import { creatorIconUrl, creatorProfileUrl } from "./creator-profile";
 import { microPlan } from "@/data/pricing";
 import type { ReachEstimate } from "./reach";
-import type { Creator, ProposalSettings } from "./types";
+import type { Creator, ProposalDiscount, ProposalSettings } from "./types";
 
 /** 提案の料金計算（AIは使わず、設定した料金から計算する） */
 
@@ -45,11 +45,17 @@ export type PlanLine = {
   reach?: ReachEstimate;
   /** マイクロインフルエンサーのまとめ行 */
   micro?: { people: number; reach?: Pick<ReachEstimate, "value" | "low" | "high"> };
+  /** 割引の行（amount はマイナス） */
+  discount?: boolean;
 };
 export type Plan = {
   creators: Creator[];
   lines: PlanLine[];
   subtotal: number;
+  /** 割引前の小計（割引がないときは subtotal と同じ） */
+  listSubtotal: number;
+  /** 割引額（税別・プラスの値。なければ0） */
+  discount: number;
   tax: number;
   total: number;
   /** 料金が未設定の発信者 */
@@ -68,6 +74,7 @@ export function buildPlan(
   s: ProposalSettings,
   reach?: Map<string, ReachEstimate>,
   micro?: { people?: number; perPerson?: Pick<ReachEstimate, "value" | "low" | "high"> },
+  discount?: ProposalDiscount,
 ): Plan {
   const mo = microOption(micro?.people);
   const microReach = mo && micro?.perPerson ? { value: Math.round(micro.perPerson.value * mo.people), low: Math.round(micro.perPerson.low * mo.people), high: Math.round(micro.perPerson.high * mo.people) } : undefined;
@@ -101,12 +108,17 @@ export function buildPlan(
       }
     : undefined;
   if (s.directionFee > 0) lines.push({ label: s.directionFeeLabel || "ディレクション費", amount: s.directionFee });
-  const subtotal = lines.reduce((n, l) => n + l.amount, 0);
+  const listSubtotal = lines.reduce((n, l) => n + l.amount, 0);
+  const off = discountAmount(listSubtotal, discount);
+  if (off > 0) lines.push({ label: discountLabel(discount!), amount: -off, discount: true });
+  const subtotal = listSubtotal - off;
   const tax = Math.floor((subtotal * s.taxRate) / 100);
   return {
     creators,
     lines,
     subtotal,
+    listSubtotal,
+    discount: off,
     tax,
     total: subtotal + tax,
     missingPrice: creators.filter((c) => !c.price),
@@ -119,3 +131,13 @@ export function buildPlan(
 }
 
 export const yen = (n: number) => `${n.toLocaleString("ja-JP")}円`;
+
+/** 割引額（税別・円。小計を超えない） */
+export function discountAmount(subtotal: number, d?: ProposalDiscount): number {
+  if (!d || !(d.value > 0) || subtotal <= 0) return 0;
+  const v = d.kind === "percent" ? Math.floor((subtotal * Math.min(d.value, 100)) / 100) : Math.floor(d.value);
+  return Math.min(v, subtotal);
+}
+
+/** 料金表に出す割引の名前（例：お値引き（10%）） */
+export const discountLabel = (d: ProposalDiscount) => `${d.label?.trim() || "お値引き"}${d.kind === "percent" ? `（${d.value}%）` : ""}`;

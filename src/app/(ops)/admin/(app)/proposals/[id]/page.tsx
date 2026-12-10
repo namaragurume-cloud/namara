@@ -8,12 +8,12 @@ import { db } from "@/lib/ops/db";
 import { isEmailConfigured } from "@/lib/ops/email";
 import { isLineConfigured, lineShareUrl } from "@/lib/ops/line";
 import { MicroPicker } from "@/components/ops/proposal/MicroPicker";
-import { buildPlan, isMicro, lightMicroOf, microReachPerPerson } from "@/lib/ops/proposal";
+import { buildPlan, isMicro, lightMicroOf, microReachPerPerson, yen } from "@/lib/ops/proposal";
 import { proposalShareMsg, proposalTitle, proposalUrl, proposalValidUntil } from "@/lib/ops/proposal-msg";
 import { proposalSettings } from "@/lib/ops/proposal-store";
 import { reachEstimates } from "@/lib/ops/reach-store";
 import type { Creator } from "@/lib/ops/types";
-import { deleteProposal, saveProposalCreators, saveProposalText, sendProposal } from "../../../actions";
+import { deleteProposal, saveProposalCreators, saveProposalDiscount, saveProposalText, sendProposal } from "../../../actions";
 
 export const metadata = { title: "提案" };
 
@@ -25,9 +25,9 @@ export default async function ProposalPage({ params, searchParams }: { params: P
   const cMap = new Map(allCreators.map((c) => [c.id, c]));
   const creators = p.creatorIds.map((cid) => cMap.get(cid)).filter((c): c is Creator => Boolean(c));
   const micro = { people: p.microPeople, perPerson: microReachPerPerson(allCreators, reach) };
-  const plan = buildPlan(creators, settings, reach, micro);
+  const plan = buildPlan(creators, settings, reach, micro, p.discount);
   const light = p.text?.lightPlan
-    ? buildPlan(creators.filter((c) => p.text!.lightPlan!.creatorIds.includes(c.id)), settings, reach, { ...micro, people: lightMicroOf(p) })
+    ? buildPlan(creators.filter((c) => p.text!.lightPlan!.creatorIds.includes(c.id)), settings, reach, { ...micro, people: lightMicroOf(p) }, p.discount)
     : null;
   const t = p.text;
   const shareText = r ? (await proposalShareMsg(p, r)).text : "";
@@ -119,6 +119,38 @@ export default async function ProposalPage({ params, searchParams }: { params: P
           </div>
         )}
         <p className="mt-3 text-xs text-muted">料金は各発信者の設定（税別）と「設定」の消費税・固定費から計算しています。予想リーチは集まったインサイトからの推計です{settings.showReach === false ? "（今は「設定」で料金表に載せない設定です）" : "（料金表にも載ります）"}。</p>
+      </Card>
+
+      <Card title="割引" actions={p.discount ? <Badge tone="red">割引あり</Badge> : <Badge>なし</Badge>}>
+        <form action={saveProposalDiscount.bind(null, p.id)} className="space-y-3">
+          <div className="flex flex-wrap items-end gap-3">
+            <Field label="割引のしかた">
+              <select name="kind" defaultValue={p.discount?.kind ?? ""} className={inputClass}>
+                <option value="">割引なし</option>
+                <option value="percent">〇%引き（小計から）</option>
+                <option value="yen">〇円引き（税別）</option>
+              </select>
+            </Field>
+            <Field label="割引の数字">
+              <input name="value" type="number" min={0} step={1} inputMode="numeric" defaultValue={p.discount?.value} placeholder="例：10 または 20000" className={`${inputClass} w-40`} />
+            </Field>
+            <Field label="料金表での名前（任意）">
+              <input name="label" defaultValue={p.discount?.label} placeholder="お値引き" maxLength={30} className={inputClass} />
+            </Field>
+          </div>
+          <p className="text-xs text-muted">
+            割引は税別の小計から引き、そのあとに消費税を計算します。プランBがある場合は、プランBにも同じ割引がかかります（〇円引きは各プランから同じ金額を引きます）。
+            {plan.discount > 0 && (
+              <b className="ml-1 text-ink">
+                今の割引：{light ? "プランA " : ""}−{yen(plan.discount)}
+                {light && light.discount > 0 ? `／プランB −${yen(light.discount)}` : ""}（税別）
+              </b>
+            )}
+          </p>
+          <SubmitButton variant="outline" size="sm">
+            割引を保存
+          </SubmitButton>
+        </form>
       </Card>
 
       <Card title="料金表の見出し・プランB">
