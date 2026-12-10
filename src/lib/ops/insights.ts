@@ -6,6 +6,7 @@ import type { Assignment, Creator, Insight, Platform, Shot } from "./types";
 import { assignmentUrl } from "./urls";
 import { msg } from "./templates";
 import { nowIso, shortId } from "./util";
+import Anthropic from "@anthropic-ai/sdk";
 import { extractInsight, isAiConfigured } from "./vision";
 
 export const MAX_SHOTS = 12;
@@ -49,6 +50,27 @@ async function postName(a: Assignment): Promise<string> {
   return r?.name ?? c?.title ?? "PR";
 }
 
+/** AIの読み取りに失敗した理由を、わかる言葉にする（原因はサーバーのログにも残る） */
+function aiErrorMessage(err: unknown): string {
+  const tail = "画像は保存されているので、あとで「もう一度読み取る」を押すか、担当者が確認します。";
+  if (err instanceof Anthropic.AuthenticationError || err instanceof Anthropic.PermissionDeniedError) {
+    return `画像の読み取りに失敗しました（AIの設定：APIキーが無効です。担当者にお知らせください）。${tail}`;
+  }
+  if (err instanceof Anthropic.BadRequestError && /credit balance|billing/i.test(err.message)) {
+    return `画像の読み取りに失敗しました（AIの利用残高が不足しています。担当者にお知らせください）。${tail}`;
+  }
+  if (err instanceof Anthropic.RateLimitError || err instanceof Anthropic.InternalServerError || (err instanceof Anthropic.APIError && err.status === 529)) {
+    return `画像の読み取りに失敗しました（AIが混み合っています）。数分おいて「もう一度読み取る」を押してください。${tail}`;
+  }
+  if (err instanceof Anthropic.APIConnectionError) {
+    return `画像の読み取りに失敗しました（AIに接続できませんでした）。数分おいて「もう一度読み取る」を押してください。${tail}`;
+  }
+  if (err instanceof Anthropic.APIError) {
+    return `画像の読み取りに失敗しました（AIのエラー ${err.status ?? ""}）。${tail}`;
+  }
+  return `画像の読み取りに失敗しました。時間をおいてもう一度お試しください。${tail}`;
+}
+
 export type AnalyzeResult =
   | { status: "ok"; insight: Insight; missing: string[] }
   | { status: "no-ai" }
@@ -78,7 +100,7 @@ export async function analyzeAssignment(assignmentId: string, opts: { notify: bo
     ex = await extractInsight(images, hint);
   } catch (err) {
     console.error("[insight] extract failed", err);
-    return { status: "error", message: "画像の読み取りに失敗しました。時間をおいてもう一度お試しください。" };
+    return { status: "error", message: aiErrorMessage(err) };
   }
   const platform: Platform = ex.platform ?? hint ?? "instagram";
 
