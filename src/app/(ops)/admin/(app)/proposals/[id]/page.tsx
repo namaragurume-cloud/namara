@@ -8,12 +8,13 @@ import { db } from "@/lib/ops/db";
 import { isEmailConfigured } from "@/lib/ops/email";
 import { isLineConfigured, lineShareUrl } from "@/lib/ops/line";
 import { MicroPicker } from "@/components/ops/proposal/MicroPicker";
+import { ExtrasEditor } from "@/components/ops/proposal/ExtrasEditor";
 import { buildPlan, isMicro, lightMicroOf, microReachPerPerson, yen } from "@/lib/ops/proposal";
 import { proposalShareMsg, proposalTitle, proposalUrl, proposalValidUntil } from "@/lib/ops/proposal-msg";
 import { proposalSettings } from "@/lib/ops/proposal-store";
 import { reachEstimates } from "@/lib/ops/reach-store";
 import type { Creator } from "@/lib/ops/types";
-import { deleteProposal, saveProposalCreators, saveProposalDiscount, saveProposalText, sendProposal } from "../../../actions";
+import { deleteProposal, saveProposalCreators, saveProposalDiscount, saveProposalExtras, saveProposalText, sendProposal } from "../../../actions";
 
 export const metadata = { title: "提案" };
 
@@ -25,9 +26,9 @@ export default async function ProposalPage({ params, searchParams }: { params: P
   const cMap = new Map(allCreators.map((c) => [c.id, c]));
   const creators = p.creatorIds.map((cid) => cMap.get(cid)).filter((c): c is Creator => Boolean(c));
   const micro = { people: p.microPeople, perPerson: microReachPerPerson(allCreators, reach) };
-  const plan = buildPlan(creators, settings, reach, micro, p.discount);
+  const plan = buildPlan(creators, settings, reach, micro, p.discount, p.extras);
   const light = p.text?.lightPlan
-    ? buildPlan(creators.filter((c) => p.text!.lightPlan!.creatorIds.includes(c.id)), settings, reach, { ...micro, people: lightMicroOf(p) }, p.discount)
+    ? buildPlan(creators.filter((c) => p.text!.lightPlan!.creatorIds.includes(c.id)), settings, reach, { ...micro, people: lightMicroOf(p) }, p.discount, p.extras)
     : null;
   const t = p.text;
   const shareText = r ? (await proposalShareMsg(p, r)).text : "";
@@ -121,6 +122,25 @@ export default async function ProposalPage({ params, searchParams }: { params: P
         <p className="mt-3 text-xs text-muted">料金は各発信者の設定（税別）と「設定」の消費税・固定費から計算しています。予想リーチは集まったインサイトからの推計です{settings.showReach === false ? "（今は「設定」で料金表に載せない設定です）" : "（料金表にも載ります）"}。</p>
       </Card>
 
+      <Card title="別途費用（PR費用とは別にかかる費用）" actions={p.extras?.length ? <Badge tone="blue">{p.extras.length}項目</Badge> : <Badge>なし</Badge>}>
+        <form action={saveProposalExtras.bind(null, p.id)} className="space-y-3">
+          <p className="text-xs text-muted">例：商品代金 3,000円 × 10名分 ＝ 30,000円。料金表の発信者・ディレクション費の下に入り、消費税もかかります。割引の対象外です。全部消して保存すると「なし」になります。</p>
+          <ExtrasEditor initial={p.extras ?? []} people={plan.creators.length + plan.microPeople} />
+          {plan.extras > 0 && (
+            <p className="text-xs">
+              <b>
+                今の別途費用：{light ? "プランA " : ""}
+                {yen(plan.extras)}
+                {light ? `／プランB ${yen(light.extras)}` : ""}（税別）
+              </b>
+            </p>
+          )}
+          <SubmitButton variant="outline" size="sm">
+            別途費用を保存
+          </SubmitButton>
+        </form>
+      </Card>
+
       <Card title="割引" actions={p.discount ? <Badge tone="red">割引あり</Badge> : <Badge>なし</Badge>}>
         <form action={saveProposalDiscount.bind(null, p.id)} className="space-y-3">
           <div className="flex flex-wrap items-end gap-3">
@@ -139,7 +159,7 @@ export default async function ProposalPage({ params, searchParams }: { params: P
             </Field>
           </div>
           <p className="text-xs text-muted">
-            割引は税別の小計から引き、そのあとに消費税を計算します。プランBがある場合は、プランBにも同じ割引がかかります（〇円引きは各プランから同じ金額を引きます）。
+            割引は税別の小計（別途費用を除く）から引き、そのあとに消費税を計算します。プランBがある場合は、プランBにも同じ割引がかかります（〇円引きは各プランから同じ金額を引きます）。
             {plan.discount > 0 && (
               <b className="ml-1 text-ink">
                 今の割引：{light ? "プランA " : ""}−{yen(plan.discount)}

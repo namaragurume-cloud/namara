@@ -1,7 +1,7 @@
 import { creatorIconUrl, creatorProfileUrl } from "./creator-profile";
 import { microPlan } from "@/data/pricing";
 import type { ReachEstimate } from "./reach";
-import type { Creator, ProposalDiscount, ProposalSettings } from "./types";
+import type { Creator, ProposalDiscount, ProposalExtra, ProposalSettings } from "./types";
 
 /** 提案の料金計算（AIは使わず、設定した料金から計算する） */
 
@@ -47,6 +47,8 @@ export type PlanLine = {
   micro?: { people: number; reach?: Pick<ReachEstimate, "value" | "low" | "high"> };
   /** 割引の行（amount はマイナス） */
   discount?: boolean;
+  /** PR費用とは別の費用の行（商品代金など） */
+  extra?: boolean;
 };
 export type Plan = {
   creators: Creator[];
@@ -56,6 +58,8 @@ export type Plan = {
   listSubtotal: number;
   /** 割引額（税別・プラスの値。なければ0） */
   discount: number;
+  /** PR費用とは別の費用の合計（税別） */
+  extras: number;
   tax: number;
   total: number;
   /** 料金が未設定の発信者 */
@@ -65,7 +69,7 @@ export type Plan = {
   microPeople: number;
   /** 予想リーチの合計（推計できた発信者の分だけ） */
   reach?: { value: number; low: number; high: number; covered: number; missing: Creator[]; fromFollowers: number; missingMicro: boolean; partial: boolean };
-  /** 1リーチあたりの料金（税別の小計 ÷ 予想リーチ） */
+  /** 1リーチあたりの料金（別途費用を除いた税別の小計 ÷ 予想リーチ） */
   costPerReach?: number;
 };
 
@@ -75,6 +79,7 @@ export function buildPlan(
   reach?: Map<string, ReachEstimate>,
   micro?: { people?: number; perPerson?: Pick<ReachEstimate, "value" | "low" | "high"> },
   discount?: ProposalDiscount,
+  extras?: ProposalExtra[],
 ): Plan {
   const mo = microOption(micro?.people);
   const microReach = mo && micro?.perPerson ? { value: Math.round(micro.perPerson.value * mo.people), low: Math.round(micro.perPerson.low * mo.people), high: Math.round(micro.perPerson.high * mo.people) } : undefined;
@@ -111,7 +116,17 @@ export function buildPlan(
   const listSubtotal = lines.reduce((n, l) => n + l.amount, 0);
   const off = discountAmount(listSubtotal, discount);
   if (off > 0) lines.push({ label: discountLabel(discount!), amount: -off, discount: true });
-  const subtotal = listSubtotal - off;
+  // 別途費用は割引のあとに足す（割引の対象外）
+  const people = creators.length + (mo?.people ?? 0);
+  let extraSum = 0;
+  for (const x of extras ?? []) {
+    const qty = x.perPerson ? people : x.qty;
+    const amount = Math.floor(x.unitPrice * qty);
+    if (!(qty > 0) || !(x.unitPrice > 0)) continue;
+    extraSum += amount;
+    lines.push({ label: x.label, sub: `${yen(x.unitPrice)} × ${qty.toLocaleString("ja-JP")}${x.unit ?? ""}`, amount, extra: true });
+  }
+  const subtotal = listSubtotal - off + extraSum;
   const tax = Math.floor((subtotal * s.taxRate) / 100);
   return {
     creators,
@@ -119,6 +134,7 @@ export function buildPlan(
     subtotal,
     listSubtotal,
     discount: off,
+    extras: extraSum,
     tax,
     total: subtotal + tax,
     missingPrice: creators.filter((c) => !c.price),
@@ -126,7 +142,7 @@ export function buildPlan(
     microPeople: mo?.people ?? 0,
     reach: reachTotal,
     // 一部しか推計できていないときは、単価が実際より安く見えてしまうので出さない
-    costPerReach: reachTotal && !reachTotal.partial && reachTotal.value > 0 ? subtotal / reachTotal.value : undefined,
+    costPerReach: reachTotal && !reachTotal.partial && reachTotal.value > 0 ? (subtotal - extraSum) / reachTotal.value : undefined,
   };
 }
 
