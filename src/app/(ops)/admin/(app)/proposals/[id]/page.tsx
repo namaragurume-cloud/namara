@@ -124,7 +124,7 @@ export default async function ProposalPage({ params, searchParams }: { params: P
 
       <Card title="別途費用（PR費用とは別にかかる費用）" actions={p.extras?.length ? <Badge tone="blue">{p.extras.length}項目</Badge> : <Badge>なし</Badge>}>
         <form action={saveProposalExtras.bind(null, p.id)} className="space-y-3">
-          <p className="text-xs text-muted">例：商品代金 3,000円 × 10名分 ＝ 30,000円。料金表の発信者・ディレクション費の下に入り、消費税もかかります。割引の対象外です。全部消して保存すると「なし」になります。</p>
+          <p className="text-xs text-muted">例：商品代金 3,000円 × 10名分 ＝ 30,000円。料金表の発信者・ディレクション費の下（割引の上）に入り、消費税もかかります。%引きの対象外です。全部消して保存すると「なし」になります。</p>
           <ExtrasEditor initial={p.extras ?? []} people={plan.creators.length + plan.microPeople} />
           {plan.extras > 0 && (
             <p className="text-xs">
