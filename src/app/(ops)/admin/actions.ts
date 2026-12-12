@@ -430,6 +430,7 @@ export async function addPastParticipants(campaignId: string, fd: FormData) {
       status: "accepted",
       sentAt: t,
       sentVia: "manual",
+      recordedPast: true,
       availableSlotIds: slotId ? [slotId] : [],
       confirmedSlotId: slotId,
       plannedPostDate: ymd.safeParse(postDate).success ? postDate : undefined,

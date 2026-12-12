@@ -37,6 +37,8 @@ export default async function AssignmentPage({ params, searchParams }: { params:
   const slotTimes = new Set(c.slots.map((s) => `${s.start}${s.end ? `〜${s.end}` : ""}`));
   const sameTime = c.slots.length >= 2 && slotTimes.size === 1 && new Set(c.slots.map((s) => s.date)).size === c.slots.length ? [...slotTimes][0] : null;
   const closed = Boolean(c.reportSentAt);
+  // 実施済みとして登録した投稿（参加の回答はいらない）。印のない古いデータは、登録時に送信・回答・確定が同時刻
+  const recordedPast = a.recordedPast || (a.sentVia === "manual" && Boolean(a.sentAt) && a.respondedAt === a.sentAt && a.confirmedNotifiedAt === a.sentAt);
   const confirmed = a.status === "accepted" && a.confirmedSlotId && locked;
   const reshootPending = Boolean(a.reshootAt && a.reshootAt === a.rescheduleRequestedAt);
   // 投稿の報告：撮影日を過ぎて、動画チェックがある案件はOKになってから（投稿日を本人が入力する投稿は常に）
@@ -152,7 +154,7 @@ export default async function AssignmentPage({ params, searchParams }: { params:
       </Card>
 
       {/* 実施済みとして記録した投稿（あなたが登録）は、参加の回答がいらない */}
-      {!closed && a.sentVia !== "manual" && (
+      {!closed && !recordedPast && (
         <Card
           title={locked ? "あなたの回答" : "ご回答"}
           actions={a.respondedAt && <Badge tone={a.status === "accepted" ? "green" : "gray"}>{a.status === "accepted" ? "参加で回答済み" : a.status === "declined" ? "見送りで回答済み" : ""}</Badge>}
