@@ -224,6 +224,8 @@ export type Assignment = {
   status: AssignmentStatus;
   sentAt?: string;
   sentVia?: Channel;
+  /** 実施済みの投稿としてあなたが登録した（発信者の参加の回答はいらない） */
+  recordedPast?: boolean;
   /** 参加できると回答した枠 */
   availableSlotIds: string[];
   /** 確定した枠 */
