@@ -1,5 +1,6 @@
 "use server";
 
+import { hasLocations } from "@/lib/ops/locations";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { db } from "@/lib/ops/db";
@@ -55,7 +56,9 @@ export async function respond(token: string, id: string, fd: FormData) {
     if (!plannedPostDate && !a.confirmedNotifiedAt) back(token, id, "!投稿日をカレンダーから選んでください");
     if (plannedPostDate && !postDates.includes(plannedPostDate) && plannedPostDate !== a.plannedPostDate) back(token, id, "!投稿日は色のついた日から選んでください");
   }
-  await recordResponse(a, campaign, { accept, slotIds, plannedPostDate: plannedPostDate || undefined, partySize, partyNote, note });
+  const locationId = String(fd.get("locationId") ?? "") || undefined;
+  if (accept && !a.confirmedNotifiedAt && hasLocations(campaign) && !campaign.locations!.some((l) => l.id === locationId)) back(token, id, "!撮影する店舗を選んでください");
+  await recordResponse(a, campaign, { accept, slotIds, locationId, plannedPostDate: plannedPostDate || undefined, partySize, partyNote, note });
   back(token, id, accept ? "回答ありがとうございます！撮影日が決まったらお知らせします。" : "ご回答ありがとうございました。またよろしくお願いします！");
 }
 

@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
  * - 日別の予定：撮影は時間帯ごとに、誰が何名で来るか（同伴者込みの合計も）
  */
 
-type Row = { a: Assignment; creator: Creator; slot: Slot };
+type Row = { a: Assignment; creator: Creator; slot: Slot; loc?: string };
 
 const WEEK = ["日", "月", "火", "水", "木", "金", "土"];
 const party = (a: Assignment) => a.partySize ?? 1;
@@ -93,7 +93,7 @@ export function ShopCalendar({ rows, today }: { rows: Row[]; today: string }) {
   const shootDays = new Map<string, Map<string, Row[]>>();
   for (const r of rows) {
     const byTime = shootDays.get(r.slot.date) ?? new Map<string, Row[]>();
-    const key = `${r.slot.start}〜${r.slot.end}`;
+    const key = `${r.slot.start}〜${r.slot.end}${r.loc ? `　${r.loc}` : ""}`;
     byTime.set(key, [...(byTime.get(key) ?? []), r]);
     shootDays.set(r.slot.date, byTime);
   }

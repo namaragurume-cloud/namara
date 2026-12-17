@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { SubmitButton } from "@/components/ops/client";
 import { DateCalendar } from "@/components/ops/DateCalendar";
+import { addressFor, hasLocations, locationOf } from "@/lib/ops/locations";
 import { ShopLinks } from "@/components/ops/ShopLinks";
 import { DemoBanner } from "@/components/ops/DemoBanner";
 import { VideoUploader } from "@/components/ops/VideoUploader";
@@ -33,6 +34,9 @@ export default async function AssignmentPage({ params, searchParams }: { params:
   const r = await db.get("restaurants", c.restaurantId);
   const today = jstDate();
   const locked = Boolean(a.confirmedNotifiedAt);
+  const multiLoc = hasLocations(c);
+  const myLoc = locationOf(c, a);
+  const myAddress = addressFor(r, c, a);
   // 候補日が1日1枠で、時間がどの日も同じなら、発信者は日付だけをカレンダーで選ぶ（候補が2つ以上のとき）
   const slotTimes = new Set(c.slots.map((s) => `${s.start}${s.end ? `〜${s.end}` : ""}`));
   const sameTime = c.slots.length >= 2 && slotTimes.size === 1 && new Set(c.slots.map((s) => s.date)).size === c.slots.length ? [...slotTimes][0] : null;
@@ -90,7 +94,8 @@ export default async function AssignmentPage({ params, searchParams }: { params:
           <p className="mt-1 text-sm">
             投稿日：{a.plannedPostDate ? fmtDateLong(a.plannedPostDate) : a.postDateByCreator ? "下の「投稿のインサイト」で入力してください" : `${fmtPostDates(c)}のいずれか`}
           </p>
-          {r?.address && <p className="mt-1 text-sm">住所：{r.address}</p>}
+          {myLoc && <p className="mt-1 text-sm font-bold">撮影する店舗：{myLoc.name}</p>}
+          {myAddress && <p className="mt-1 text-sm">住所：{myAddress}</p>}
           <p className="mt-2 text-xs text-muted">日程の変更が必要な場合は、担当者に直接ご連絡ください。</p>
         </div>
       )}
@@ -144,11 +149,18 @@ export default async function AssignmentPage({ params, searchParams }: { params:
               <dd>{fmtPostDates(c)}</dd>
             </div>
           </div>
-          {r?.address && (
+          {multiLoc ? (
             <div>
-              <dt className="text-xs font-bold text-muted">住所</dt>
-              <dd>{r.address}</dd>
+              <dt className="text-xs font-bold text-muted">撮影する店舗（回答で選んでください）</dt>
+              <dd>{c.locations!.map((l) => l.name).join("・")}</dd>
             </div>
+          ) : (
+            myAddress && (
+              <div>
+                <dt className="text-xs font-bold text-muted">{myLoc ? `住所（${myLoc.name}）` : "住所"}</dt>
+                <dd>{myAddress}</dd>
+              </div>
+            )
           )}
         </dl>
       </Card>
@@ -178,6 +190,23 @@ export default async function AssignmentPage({ params, searchParams }: { params:
             {locked && <input type="hidden" name="answer" value="yes" />}
             {!locked && (
               <DaySection n={1} tone="brand" title="撮影日" sub="お店に行って撮影する日">
+                {multiLoc && (
+                  <fieldset>
+                    <legend className="mb-1 text-sm font-bold">撮影する店舗を選んでください</legend>
+                    <div className="space-y-1.5">
+                      {c.locations!.map((l) => (
+                        <label key={l.id} className="flex items-start gap-3 rounded-xl border border-line bg-white px-3 py-3 has-[:checked]:border-brand has-[:checked]:bg-brand/5">
+                          <input type="radio" name="locationId" value={l.id} defaultChecked={a.locationId === l.id} className="mt-1 size-5 accent-[var(--brand)]" />
+                          <span className="min-w-0">
+                            <b>{l.name}</b>
+                            {l.address && <span className="block text-xs text-muted">{l.address}</span>}
+                            {l.note && <span className="block whitespace-pre-wrap text-xs text-muted">{l.note}</span>}
+                          </span>
+                        </label>
+                      ))}
+                    </div>
+                  </fieldset>
+                )}
               {isFlex(c) && (
                 <fieldset>
                   <legend className="mb-1 text-sm font-bold">ご希望の撮影日時を選んでください（第3希望まで）</legend>

@@ -38,6 +38,7 @@ import { isAiConfigured } from "@/lib/ops/vision";
 import type { Shot } from "@/lib/ops/types";
 import { isPosted } from "@/lib/ops/posted";
 import { describeFlex, isFlex, slotsForCampaign } from "@/lib/ops/slots";
+import { hasLocations, locationOf } from "@/lib/ops/locations";
 import { videoEnabled, videoStage, videoStageLabel } from "@/lib/ops/video-state";
 import {
   addPastParticipants,
@@ -367,17 +368,36 @@ export default async function CampaignPage({ params, searchParams }: { params: P
             const avail = accepted.filter((r) => r.a.availableSlotIds.includes(s.id));
             const assigned = accepted.filter((r) => proposal.get(r.a.id) === s.id);
             const people = assigned.reduce((n, r) => n + partyOf(r.a), 0);
+            // 撮影店舗があるときは、上限を店舗ごとに数える
+            const byLoc = hasLocations(c)
+              ? [...c.locations!.map((l) => ({ id: l.id as string | undefined, name: l.name })), { id: undefined, name: "店舗未選択" }]
+                  .map((l) => ({ name: l.name, n: assigned.filter((r) => locationOf(c, r.a)?.id === l.id).reduce((n, r) => n + partyOf(r.a), 0) }))
+                  .filter((x) => x.n > 0)
+              : [];
             return (
               <div key={s.id} className="rounded-xl border border-line p-3 text-sm">
                 <div className="flex items-center justify-between gap-2">
                   <b>{fmtSlot(s)}</b>
-                  <span className={`num text-xs ${people > s.capacity ? "font-bold text-rose-700" : people === s.capacity ? "font-bold text-emerald-700" : "text-muted"}`}>
-                    {people > s.capacity ? "定員オーバー " : ""}割当 {people}/{s.capacity}名（同伴含む）
-                  </span>
+                  {hasLocations(c) ? (
+                    <span className="num text-right text-xs text-muted">
+                      {byLoc.length === 0
+                        ? `割当 0名（各店${s.capacity}名まで）`
+                        : byLoc.map((x) => (
+                            <span key={x.name} className={`block ${x.n > s.capacity ? "font-bold text-rose-700" : x.n === s.capacity ? "font-bold text-emerald-700" : ""}`}>
+                              {x.n > s.capacity ? "定員オーバー " : ""}
+                              {x.name} {x.n}/{s.capacity}名
+                            </span>
+                          ))}
+                    </span>
+                  ) : (
+                    <span className={`num text-xs ${people > s.capacity ? "font-bold text-rose-700" : people === s.capacity ? "font-bold text-emerald-700" : "text-muted"}`}>
+                      {people > s.capacity ? "定員オーバー " : ""}割当 {people}/{s.capacity}名（同伴含む）
+                    </span>
+                  )}
                 </div>
                 <p className="mt-1 text-xs leading-relaxed text-muted">{avail.length
                     ? avail
-                        .map((r) => `${r.creator.name}${(r.a.partySize ?? 1) > 1 ? `（${r.a.partySize}名）` : ""}${isFlex(c) ? `・第${r.a.availableSlotIds.indexOf(s.id) + 1}希望` : ""}`)
+                        .map((r) => `${r.creator.name}${(r.a.partySize ?? 1) > 1 ? `（${r.a.partySize}名）` : ""}${hasLocations(c) ? `・${locationOf(c, r.a)?.name ?? "店舗未選択"}` : ""}${isFlex(c) ? `・第${r.a.availableSlotIds.indexOf(s.id) + 1}希望` : ""}`)
                         .join("、")
                     : "参加可能な人はまだいません"}</p>
               </div>
@@ -473,6 +493,16 @@ export default async function CampaignPage({ params, searchParams }: { params: P
                           {r.a.partyNote && <span className="ml-1 rounded bg-amber-100 px-1 text-xs font-bold text-amber-900">{r.a.partyNote}</span>}
                           {r.a.offer && <p className="mt-0.5 max-w-56 text-xs text-sky-800">個別の報酬：{r.a.offer}</p>}
                           {r.a.note && <p className="mt-0.5 max-w-56 text-xs text-muted">💬 {r.a.note}</p>}
+                          {hasLocations(c) && (
+                            <select name={`loc_${r.a.id}`} defaultValue={r.a.locationId ?? ""} aria-label={`${r.creator.name}さんの撮影店舗`} className={`${inputClass} mt-1.5 max-w-56 !py-1.5 text-xs`}>
+                              <option value="">撮影店舗：未選択</option>
+                              {c.locations!.map((l) => (
+                                <option key={l.id} value={l.id}>
+                                  撮影店舗：{l.name}
+                                </option>
+                              ))}
+                            </select>
+                          )}
                           <input
                             name={`note_${r.a.id}`}
                             placeholder="この人だけへのひとこと（任意）"
@@ -1125,6 +1155,19 @@ export default async function CampaignPage({ params, searchParams }: { params: P
             <dt className="text-xs font-bold text-muted">撮影日時</dt>
             <dd>{isFlex(c) ? `期間と時間帯から選んでもらう：${describeFlex(c.flex!)}・同じ時間${c.flex!.capacity}名まで` : c.slots.map(fmtSlot).join("／")}</dd>
           </div>
+          {(c.locations?.length ?? 0) > 0 && (
+            <div className="md:col-span-2">
+              <dt className="text-xs font-bold text-muted">撮影する店舗{hasLocations(c) ? "（発信者が選ぶ）" : ""}</dt>
+              <dd>
+                {c.locations!.map((l) => (
+                  <span key={l.id} className="block">
+                    {l.name}
+                    {l.address && <span className="text-xs text-muted">（{l.address}）</span>}
+                  </span>
+                ))}
+              </dd>
+            </div>
+          )}
           <div className="md:col-span-2">
             <dt className="text-xs font-bold text-muted">店舗のリンク</dt>
             <dd className="mt-1">

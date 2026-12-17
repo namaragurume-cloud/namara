@@ -81,6 +81,16 @@ export type FlexSchedule = {
   ranges?: { from: string; to: string }[];
 };
 
+/** 撮影する店舗（複数店舗のお店で、発信者に選んでもらうとき） */
+export type CampaignLocation = {
+  id: string;
+  /** 例：花川店 */
+  name: string;
+  address?: string;
+  /** 営業時間・撮影できる時間など（発信者に表示） */
+  note?: string;
+};
+
 export type Campaign = {
   id: string;
   restaurantId: string;
@@ -92,6 +102,8 @@ export type Campaign = {
   /** 投稿条件（形式・タグ・メンションなど） */
   conditions: string;
   slots: Slot[];
+  /** 撮影する店舗の選択肢（2つ以上あると、発信者が回答で選ぶ） */
+  locations?: CampaignLocation[];
   /** 日時の決め方：fixed＝候補日を決める（既定）／flex＝期間と時間帯から発信者が希望日時を選ぶ */
   scheduling?: "fixed" | "flex";
   flex?: FlexSchedule;
@@ -246,6 +258,8 @@ export type Assignment = {
   partySize?: number;
   /** 来店メモ（お店に表示。例：お子様連れ・ベビーカーあり） */
   partyNote?: string;
+  /** 撮影する店舗（campaign.locations の id） */
+  locationId?: string;
   /** 撮り直し（再撮影）をお願いした日時と理由。これより前に送られた動画は「前回の撮影分」として扱う */
   reshootAt?: string;
   reshootReason?: string;
