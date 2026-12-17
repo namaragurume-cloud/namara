@@ -113,6 +113,18 @@ export default async function AssignmentPage({ params, searchParams }: { params:
             <Field label="投稿予定日">
               <input type="date" name="plannedPostDate" defaultValue={a.plannedPostDate} className={inputClass} />
             </Field>
+            {(c.locations?.length ?? 0) >= 2 && (
+              <Field label="撮影店舗">
+                <select name="locationId" defaultValue={a.locationId ?? ""} className={inputClass}>
+                  <option value="">未選択</option>
+                  {c.locations!.map((l) => (
+                    <option key={l.id} value={l.id}>
+                      {l.name}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            )}
           </div>
           {isFlex(c) ? (
             <div className="mt-4 text-sm">

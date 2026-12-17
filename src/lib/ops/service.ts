@@ -8,6 +8,7 @@ import { needsInsight } from "./insights";
 import { msg } from "./templates";
 import type { Msg } from "@/data/ops-templates";
 import { candidatesText, findSlot, isFlex } from "./slots";
+import { addressFor, locationOf, shopNameFor } from "./locations";
 import { cleanupVideos } from "./video";
 import { latestVideo, videoEnabled, videoStage } from "./video-state";
 import { fieldLabel, isComplete, platformLabel, screenshotGuide } from "./insight-fields";
@@ -121,12 +122,15 @@ export const partyOf = (a: Pick<Assignment, "partySize">) => Math.max(1, a.party
  */
 export function proposeSlots(campaign: Campaign, rows: Row[]): Map<string, string | undefined> {
   const result = new Map<string, string | undefined>();
+  // 人数の上限は、撮影店舗があれば店舗ごとに数える
   const used = new Map<string, number>();
+  const key = (slotId: string, a: Assignment) => `${slotId}|${locationOf(campaign, a)?.id ?? ""}`;
   const accepted = rows.filter((r) => r.a.status === "accepted");
   for (const r of accepted) {
     if (r.a.confirmedSlotId) {
       result.set(r.a.id, r.a.confirmedSlotId);
-      used.set(r.a.confirmedSlotId, (used.get(r.a.confirmedSlotId) ?? 0) + partyOf(r.a));
+      const k = key(r.a.confirmedSlotId, r.a);
+      used.set(k, (used.get(k) ?? 0) + partyOf(r.a));
     }
   }
   const flex = isFlex(campaign);
@@ -137,13 +141,13 @@ export function proposeSlots(campaign: Campaign, rows: Row[]): Map<string, strin
     .sort((x, y) => x.opts.length - y.opts.length || (x.r.a.respondedAt ?? "").localeCompare(y.r.a.respondedAt ?? ""));
   for (const { r, opts } of pending) {
     const free = opts
-      .map((id, order) => ({ id, order, left: (slotById(campaign, id)?.capacity ?? 1) - (used.get(id) ?? 0) }))
+      .map((id, order) => ({ id, order, left: (slotById(campaign, id)?.capacity ?? 1) - (used.get(key(id, r.a)) ?? 0) }))
       .filter((o) => o.left >= partyOf(r.a))
       // 期間と時間帯から選ぶ案件は希望の順番どおり、候補日の案件は空きの多い枠から
       .sort((x, y) => (flex ? x.order - y.order : y.left - x.left));
     const pick = free[0]?.id;
     result.set(r.a.id, pick);
-    if (pick) used.set(pick, (used.get(pick) ?? 0) + partyOf(r.a));
+    if (pick) used.set(key(pick, r.a), (used.get(key(pick, r.a)) ?? 0) + partyOf(r.a));
   }
   return result;
 }
@@ -245,7 +249,7 @@ export async function markSentManually(assignmentId: string): Promise<void> {
 export async function recordResponse(
   a: Assignment,
   campaign: Campaign,
-  input: { accept: boolean; slotIds: string[]; plannedPostDate?: string; partySize?: number; partyNote?: string; note?: string },
+  input: { accept: boolean; slotIds: string[]; locationId?: string; plannedPostDate?: string; partySize?: number; partyNote?: string; note?: string },
 ): Promise<void> {
   const valid = { has: (id: string) => Boolean(findSlot(campaign, id)) };
   await db.update("assignments", a.id, (x) => {
@@ -255,6 +259,7 @@ export async function recordResponse(
       ...x,
       status: locked ? x.status : input.accept ? "accepted" : "declined",
       availableSlotIds: locked ? x.availableSlotIds : input.accept ? input.slotIds.filter((id) => valid.has(id)) : [],
+      locationId: locked ? x.locationId : input.accept ? (input.locationId ?? x.locationId) : x.locationId,
       plannedPostDate: input.accept ? input.plannedPostDate || x.plannedPostDate : undefined,
       partySize: input.accept ? (input.partySize ?? x.partySize) : undefined,
       partyNote: input.accept ? input.partyNote : undefined,
@@ -295,8 +300,8 @@ export function confirmedMsg(b: Bundle, creator: Creator, a: Assignment) {
   const m = msg("confirmed", {
     ひとこと: noteVar(a),
     発信者名: creator.name,
-    店舗名: b.restaurant?.name ?? "",
-    住所: b.restaurant?.address,
+    店舗名: shopNameFor(b.restaurant, b.campaign, a),
+    住所: addressFor(b.restaurant, b.campaign, a),
     食べログ: b.restaurant?.tabelogUrl,
     Instagram: b.restaurant?.instagramUrl,
     撮影日時: slotLabel(b.campaign, a.confirmedSlotId),
@@ -311,9 +316,9 @@ export function confirmedMsg(b: Bundle, creator: Creator, a: Assignment) {
 export function shootBriefMsg(b: Bundle, creator: Creator, a: Assignment, brief: string) {
   return msg("shootBrief", {
     発信者名: creator.name,
-    店舗名: b.restaurant?.name ?? "",
+    店舗名: shopNameFor(b.restaurant, b.campaign, a),
     撮影日時: slotLabel(b.campaign, a.confirmedSlotId),
-    住所: b.restaurant?.address,
+    住所: addressFor(b.restaurant, b.campaign, a),
     詳細: brief,
     URL: assignmentUrl(creator, a),
   });
@@ -336,7 +341,7 @@ export async function sendShootBrief(campaignId: string, assignmentIds: string[]
 
 export async function confirmSchedule(
   campaignId: string,
-  picks: Record<string, { slotId?: string; postDate?: string; note?: string }>,
+  picks: Record<string, { slotId?: string; postDate?: string; note?: string; locationId?: string }>,
   /** 連絡する全員に添えるひとこと */
   commonNote?: string,
   /** 電話などで本人と決めた：連絡は送らず、確定・連絡済みとして記録するだけ */
@@ -350,15 +355,18 @@ export async function confirmSchedule(
     const pick = picks[a.id];
     if (!pick?.slotId || !slotById(b.campaign, pick.slotId)) continue;
     const newPost = pick.postDate || a.plannedPostDate;
+    // 撮影店舗（表で変えたとき）
+    const newLoc = pick.locationId && b.campaign.locations?.some((l) => l.id === pick.locationId) ? pick.locationId : a.locationId;
+    const locChanged = Boolean(a.confirmedNotifiedAt) && newLoc !== a.locationId;
     // 前に連絡した日程（確定済みなら今の日程、再調整中なら再調整前の日程）
     const prevSlot = a.confirmedNotifiedAt ? a.confirmedSlotId : a.previousSlotId;
     const prevPost = a.confirmedNotifiedAt ? a.plannedPostDate : a.previousPostDate;
-    const changedFromNotified = Boolean(prevSlot) && (pick.slotId !== prevSlot || newPost !== prevPost);
+    const changedFromNotified = (Boolean(prevSlot) && (pick.slotId !== prevSlot || newPost !== prevPost)) || locChanged;
     if (a.confirmedNotifiedAt && !changedFromNotified) {
       continue; // 連絡済みで変更なし
     }
     const confirmNote = [commonNote, pick.note].map((s) => s?.trim()).filter(Boolean).join("\n") || undefined;
-    const updated = (await db.update("assignments", a.id, (x) => ({ ...x, confirmedSlotId: pick.slotId, plannedPostDate: newPost, confirmNote })))!;
+    const updated = (await db.update("assignments", a.id, (x) => ({ ...x, confirmedSlotId: pick.slotId, plannedPostDate: newPost, confirmNote, locationId: newLoc })))!;
     const isChange = Boolean(prevSlot);
     if (silent) {
       await db.update("assignments", a.id, (x) => ({
@@ -392,12 +400,12 @@ export function scheduleChangedMsg(b: Bundle, creator: Creator, a: Assignment, p
   const m = msg("scheduleChanged", {
     ひとこと: noteVar(a),
     発信者名: creator.name,
-    店舗名: b.restaurant?.name ?? "",
+    店舗名: shopNameFor(b.restaurant, b.campaign, a),
     撮影日時: slotLabel(b.campaign, a.confirmedSlotId),
     撮影日時の変更: prevSlotId && prevSlotId !== a.confirmedSlotId ? `（変更前：${slotLabel(b.campaign, prevSlotId)}）` : "（変更なし）",
     投稿日: postLabel(a.plannedPostDate),
     投稿日の変更: prevPost !== a.plannedPostDate ? `（変更前：${postLabel(prevPost)}）` : "（変更なし）",
-    住所: b.restaurant?.address,
+    住所: addressFor(b.restaurant, b.campaign, a),
     URL: assignmentUrl(creator, a),
   });
   return withNote(m, a);
@@ -581,19 +589,26 @@ const atena = (r: Restaurant | null) => (r?.contactName ? `${r.contactName}様` 
 
 /** 日程の行（同じ日時ごとに名前をまとめる）。slotOf で、確定済み・確認中のどちらの日時を使うか選ぶ */
 function groupedLines(b: Bundle, rows: Row[], slotOf: (a: Assignment) => string | undefined): string[] {
-  const groups = new Map<string, Row[]>();
+  // 同じ日時・同じ撮影店舗ごとにまとめる
+  const groups = new Map<string, { id: string; loc?: string; list: Row[] }>();
   for (const r of rows) {
     const id = slotOf(r.a);
     if (!id || !slotById(b.campaign, id)) continue;
-    groups.set(id, [...(groups.get(id) ?? []), r]);
+    const loc = locationOf(b.campaign, r.a)?.name;
+    const k = `${id}|${loc ?? ""}`;
+    const g = groups.get(k) ?? { id, loc, list: [] };
+    g.list.push(r);
+    groups.set(k, g);
   }
-  return [...groups]
-    .sort(([x], [y]) => {
-      const sx = slotById(b.campaign, x)!;
-      const sy = slotById(b.campaign, y)!;
-      return `${sx.date}${sx.start}`.localeCompare(`${sy.date}${sy.start}`);
+  return [...groups.values()]
+    .sort((x, y) => {
+      const sx = slotById(b.campaign, x.id)!;
+      const sy = slotById(b.campaign, y.id)!;
+      return `${sx.date}${sx.start}${x.loc ?? ""}`.localeCompare(`${sy.date}${sy.start}${y.loc ?? ""}`);
     })
-    .map(([id, list]) => [`〇${slotLabel(b.campaign, id)}（来店 計${list.reduce((n, r) => n + partyOf(r.a), 0)}名）`, ...list.map((r) => `・${r.creator.name}`)].join("\n"));
+    .map(({ id, loc, list }) =>
+      [`〇${slotLabel(b.campaign, id)}（${loc && (b.campaign.locations?.length ?? 0) >= 2 ? `${loc}・` : ""}来店 計${list.reduce((n, r) => n + partyOf(r.a), 0)}名）`, ...list.map((r) => `・${r.creator.name}`)].join("\n"),
+    );
 }
 
 /** お店に確認する日程（まだ発信者に連絡していない人の、確認中の日時） */
@@ -615,14 +630,15 @@ export function restaurantScheduleCheckMsg(b: Bundle) {
  * 撮影日時を確定する前に、表で選んだ日程をお店に確認してもらう。
  * 選んだ日時は「確認中」として保存するだけで、発信者には連絡しない。
  */
-export async function sendShopCheck(campaignId: string, picks: Record<string, { slotId?: string; postDate?: string }>): Promise<SendResult> {
+export async function sendShopCheck(campaignId: string, picks: Record<string, { slotId?: string; postDate?: string; locationId?: string }>): Promise<SendResult> {
   const b0 = await loadBundle(campaignId);
   if (!b0 || !b0.restaurant) throw new Error("案件または店舗が見つかりません");
   for (const { a } of b0.rows) {
     if (a.status !== "accepted" || a.confirmedNotifiedAt) continue;
     const pick = picks[a.id];
     const slotId = pick?.slotId && slotById(b0.campaign, pick.slotId) ? pick.slotId : undefined;
-    await db.update("assignments", a.id, (x) => ({ ...x, tentativeSlotId: slotId, tentativePostDate: pick?.postDate || x.tentativePostDate }));
+    const loc = pick?.locationId && b0.campaign.locations?.some((l) => l.id === pick.locationId) ? pick.locationId : undefined;
+    await db.update("assignments", a.id, (x) => ({ ...x, tentativeSlotId: slotId, tentativePostDate: pick?.postDate || x.tentativePostDate, locationId: loc ?? x.locationId }));
   }
   const b = (await loadBundle(campaignId))!;
   if (shopCheckRows(b).length === 0) throw new Error("撮影日時を選んだ人がいません");
@@ -917,7 +933,8 @@ export async function runTodayNotices(today = jstDate(), opts: { campaignId?: st
     const byTime = new Map<string, Assignment[]>();
     for (const a of shoots) {
       const s = slotById(c, a.confirmedSlotId)!;
-      const k = `${s.start}〜${s.end}`;
+      const loc = (c.locations?.length ?? 0) >= 2 ? locationOf(c, a)?.name : undefined;
+      const k = `${s.start}〜${s.end}${loc ? `（${loc}）` : ""}`;
       byTime.set(k, [...(byTime.get(k) ?? []), a]);
     }
     const shootText = shoots.length
@@ -966,12 +983,13 @@ export async function runTodayNotices(today = jstDate(), opts: { campaignId?: st
     const lines = list.flatMap((a) => {
       const c = ctx.campaigns.get(a.campaignId)!;
       const r = ctx.restaurants.get(c.restaurantId);
-      const shop = `${r?.name ?? c.title}さん`;
+      const shop = `${shopNameFor(r, c, a) || c.title}さん`;
+      const addr = addressFor(r, c, a);
       const items: string[] = [];
       if (shootDue(a)) {
         const s = slotById(c, a.confirmedSlotId)!;
         kinds.push(`${shop}の撮影日`);
-        items.push(`・${shop}の撮影：${s.start}〜${s.end}（${fmtParty(a.partySize)}）${r?.address ? `\n　住所：${r.address}` : ""}\n　${assignmentUrl(creator, a)}`);
+        items.push(`・${shop}の撮影：${s.start}〜${s.end}（${fmtParty(a.partySize)}）${addr ? `\n　住所：${addr}` : ""}\n　${assignmentUrl(creator, a)}`);
       }
       if (postDue(a)) {
         kinds.push(`${shop}の投稿予定日`);

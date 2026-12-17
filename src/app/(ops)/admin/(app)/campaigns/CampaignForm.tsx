@@ -1,5 +1,6 @@
 import { SlotEditor, SubmitButton } from "@/components/ops/client";
 import { DateCalendar } from "@/components/ops/DateCalendar";
+import { LocationEditor } from "@/components/ops/LocationEditor";
 import { ScheduleFields } from "@/components/ops/ScheduleFields";
 import { jstDate } from "@/lib/ops/dates";
 import { Field, inputClass } from "@/components/ops/ui";
@@ -64,6 +65,11 @@ export function CampaignForm({
           <textarea name="conditions" rows={3} defaultValue={v?.conditions} className={inputClass} />
         </Field>
       </div>
+      <Field label="撮影する店舗（複数店舗から選んでもらうとき）" hint="2店舗以上入れると、発信者が回答で撮影する店舗を選びます。同じ時間の人数の上限は店舗ごとに数えます">
+        <span className="block">
+          <LocationEditor initial={v?.locations ?? []} />
+        </span>
+      </Field>
       <Field label="撮影日時の決め方" required>
         <span className="block">
           <ScheduleFields

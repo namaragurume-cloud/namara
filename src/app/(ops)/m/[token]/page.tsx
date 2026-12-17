@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { locationOf } from "@/lib/ops/locations";
 import { notFound } from "next/navigation";
 import { DemoBanner } from "@/components/ops/DemoBanner";
 import { ProgressSteps } from "@/components/ops/ProgressSteps";
@@ -59,6 +60,12 @@ export default async function CreatorHome({ params, searchParams }: { params: Pr
               <>
                 <dt className="text-muted">撮影</dt>
                 <dd>{slot ? slotLabel(i.c, slot.id) : "調整中"}</dd>
+                {(i.c.locations?.length ?? 0) > 0 && (
+                  <>
+                    <dt className="text-muted">撮影店舗</dt>
+                    <dd>{locationOf(i.c, i.a)?.name ?? "未選択"}</dd>
+                  </>
+                )}
                 <dt className="text-muted">投稿日</dt>
                 <dd>{i.a.plannedPostDate ? fmtDate(i.a.plannedPostDate) : "未定"}</dd>
                 <dt className="text-muted">来店人数</dt>

@@ -44,7 +44,7 @@ import { msg as tmsg } from "@/lib/ops/templates";
 import { templateDefs, TEMPLATE_KEYS, unknownPlaceholders, type TemplateKey } from "@/data/ops-templates";
 import { assignmentUrl, creatorPortalUrl } from "@/lib/ops/urls";
 import { findSlot, flexDates, flexSlotId, flexTimes, isFlex } from "@/lib/ops/slots";
-import type { Assignment, Campaign, Creator, FlexSchedule, Insight, Platform, ProposalExtra, Restaurant, Slot } from "@/lib/ops/types";
+import type { Assignment, Campaign, CampaignLocation, Creator, FlexSchedule, Insight, Platform, ProposalExtra, Restaurant, Slot } from "@/lib/ops/types";
 import { newLinkCode, newToken, nowIso, shortId } from "@/lib/ops/util";
 import { isRateLimited } from "@/lib/spam";
 import { jstDate, toInstagramUrl } from "@/lib/ops/dates";
@@ -285,6 +285,24 @@ function readSlots(fd: FormData, prev: Slot[] = []): Slot[] {
     .sort((a, b) => `${a.date}${a.start}`.localeCompare(`${b.date}${b.start}`));
 }
 
+/** 撮影する店舗の選択肢（名前が空の行は無視。既存の店舗は id を引き継ぐ） */
+function readLocations(fd: FormData, prev: CampaignLocation[] = []): CampaignLocation[] {
+  const ids = fd.getAll("locId").map(String);
+  const names = fd.getAll("locName").map(String);
+  const addresses = fd.getAll("locAddress").map(String);
+  const notes = fd.getAll("locNote").map(String);
+  const known = new Set(prev.map((l) => l.id));
+  return names
+    .map((name, i) => ({
+      id: ids[i] && known.has(ids[i]) ? ids[i] : shortId(),
+      name: name.trim().slice(0, 40),
+      address: addresses[i]?.trim().slice(0, 120) || undefined,
+      note: notes[i]?.replace(/\r\n?/g, "\n").trim().slice(0, 300) || undefined,
+    }))
+    .filter((l) => l.name)
+    .slice(0, 20);
+}
+
 export async function saveCampaign(fd: FormData) {
   await requireAdmin();
   const id = str(fd, "id");
@@ -308,6 +326,7 @@ export async function saveCampaign(fd: FormData) {
   }
   const scheduling: "fixed" | "flex" = str(fd, "scheduling") === "flex" ? "flex" : "fixed";
   const slots = readSlots(fd, prev?.slots);
+  const locations = readLocations(fd, prev?.locations);
   let flex: FlexSchedule | undefined;
   if (scheduling === "flex") {
     const num = (k: string, d: number, min: number, max: number) => Math.min(max, Math.max(min, Number(str(fd, k)) || d));
@@ -344,6 +363,7 @@ export async function saveCampaign(fd: FormData) {
     offer: str(fd, "offer"),
     conditions: str(fd, "conditions"),
     slots,
+    locations: locations.length ? locations : undefined,
     scheduling,
     flex: flex ?? prev?.flex,
     replyDeadline,
@@ -492,12 +512,13 @@ export async function removeAssignment(campaignId: string, assignmentId: string)
 
 /** 撮影日の割り当て表の入力（撮影日時・投稿日・ひとこと） */
 function readPicks(fd: FormData) {
-  const picks: Record<string, { slotId?: string; postDate?: string; note?: string }> = {};
+  const picks: Record<string, { slotId?: string; postDate?: string; note?: string; locationId?: string }> = {};
   for (const [k, v] of fd.entries()) {
-    const m = k.match(/^(slot|post|note)_(.+)$/);
+    const m = k.match(/^(slot|post|note|loc)_(.+)$/);
     if (!m) continue;
     const entry = (picks[m[2]] ??= {});
     if (m[1] === "slot") entry.slotId = String(v) || undefined;
+    else if (m[1] === "loc") entry.locationId = String(v) || undefined;
     else if (m[1] === "note") entry.note = String(v).trim().slice(0, 1000) || undefined;
     else entry.postDate = ymd.safeParse(String(v)).success ? String(v) : undefined;
   }
@@ -795,6 +816,7 @@ export async function saveAssignment(fd: FormData) {
     offer: optStr(fd, "offer"),
     partySize: [1, 2, 3].includes(Number(str(fd, "partySize"))) ? Number(str(fd, "partySize")) : a.partySize,
     partyNote: optStr(fd, "partyNote")?.slice(0, 100),
+    locationId: fd.has("locationId") ? campaign?.locations?.find((l) => l.id === str(fd, "locationId"))?.id : a.locationId,
     respondedAt: a.respondedAt ?? (status === "accepted" || status === "declined" ? nowIso() : undefined),
   });
   back(`/admin/campaigns/${a.campaignId}`, "依頼の内容を保存しました");

@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { hasLocations, locationOf } from "@/lib/ops/locations";
 import { notFound } from "next/navigation";
 import { PrintButton } from "@/components/ops/client";
 import { AutoRefresh } from "@/components/ops/AutoRefresh";
@@ -43,16 +44,21 @@ export default async function RestaurantPortal({ params, searchParams }: { param
     .sort((x, y) => `${x.slot.date}${x.slot.start}`.localeCompare(`${y.slot.date}${y.slot.start}`));
   const report = buildReport(b);
   // 確定前の日程の確認（同じ日時ごとにまとめる）
+  // 撮影店舗があれば、日時と店舗ごとにまとめる
+  const multiLoc = hasLocations(c);
   const checkMap = new Map<string, typeof b.rows>();
-  for (const r of shopCheckRows(b)) checkMap.set(r.a.tentativeSlotId!, [...(checkMap.get(r.a.tentativeSlotId!) ?? []), r]);
+  for (const r of shopCheckRows(b)) {
+    const k = `${r.a.tentativeSlotId!}|${multiLoc ? (locationOf(c, r.a)?.name ?? "") : ""}`;
+    checkMap.set(k, [...(checkMap.get(k) ?? []), r]);
+  }
   const checkGroups = [...checkMap]
-    .map(([id]) => ({ id, slot: slotById(c, id) }))
+    .map(([k]) => ({ k, id: k.split("|")[0], loc: k.split("|").slice(1).join("|"), slot: slotById(c, k.split("|")[0]) }))
     .filter((g) => g.slot)
-    .sort((x, y) => `${x.slot!.date}${x.slot!.start}`.localeCompare(`${y.slot!.date}${y.slot!.start}`))
-    .map(({ id, slot }) => {
-      const list = checkMap.get(id)!;
+    .sort((x, y) => `${x.slot!.date}${x.slot!.start}${x.loc}`.localeCompare(`${y.slot!.date}${y.slot!.start}${y.loc}`))
+    .map(({ k, loc, slot }) => {
+      const list = checkMap.get(k)!;
       return {
-        label: fmtSlot(slot!),
+        label: `${fmtSlot(slot!)}${loc ? `（${loc}）` : ""}`,
         total: list.reduce((n, r) => n + Math.max(1, r.a.partySize ?? 1), 0),
         people: list.map((r) => ({ id: r.a.id, name: r.creator.name, party: r.a.partySize, note: r.a.partyNote })),
       };
@@ -109,7 +115,10 @@ export default async function RestaurantPortal({ params, searchParams }: { param
                 <tbody>
                   {schedule.map((r) => (
                     <tr key={r.a.id} className="border-b border-line last:border-0">
-                      <td className="px-4 py-2.5 font-bold md:px-2">{fmtSlot(r.slot)}</td>
+                      <td className="px-4 py-2.5 font-bold md:px-2">
+                        {fmtSlot(r.slot)}
+                        {multiLoc && <span className="block text-xs font-normal text-muted">{locationOf(c, r.a)?.name ?? "店舗調整中"}</span>}
+                      </td>
                       <td className="px-2 py-2.5">
                         {r.creator.name}
                         {r.creator.account && (

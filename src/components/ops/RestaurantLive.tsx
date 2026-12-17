@@ -1,4 +1,5 @@
 import { CalendarClock, Camera, Clapperboard } from "lucide-react";
+import { hasLocations, locationOf } from "@/lib/ops/locations";
 import { addDays, fmtDate, fmtParty, fmtSlot } from "@/lib/ops/dates";
 import { findSlot } from "@/lib/ops/slots";
 import type { Assignment, Campaign, Creator, Slot } from "@/lib/ops/types";
@@ -11,7 +12,7 @@ import { ShopCalendar } from "./ShopCalendar";
  * 「投稿済み」は投稿URLかインサイトのスクショが届いたものだけ。投稿日を過ぎても確認できていなければ「確認中」と表示します。
  */
 
-type Row = { a: Assignment; creator: Creator; slot: Slot };
+type Row = { a: Assignment; creator: Creator; slot: Slot; loc?: string };
 
 type ShootState = { label: string; tone: "today" | "soon" | "done" | "plan" };
 type PostState = { label: string; tone: "today" | "soon" | "done" | "plan" | "check" };
@@ -58,7 +59,7 @@ export function RestaurantLive({ campaign: c, rows: all, today, updatedAt }: { c
   const accepted = all.filter((r) => r.a.status === "accepted");
   const rows: Row[] = accepted
     .filter((r) => r.a.confirmedNotifiedAt && r.a.confirmedSlotId)
-    .map((r) => ({ ...r, slot: findSlot(c, r.a.confirmedSlotId)! }))
+    .map((r) => ({ ...r, slot: findSlot(c, r.a.confirmedSlotId)!, loc: hasLocations(c) ? locationOf(c, r.a)?.name : undefined }))
     .filter((r) => r.slot)
     .sort((x, y) => `${x.slot.date}${x.slot.start}`.localeCompare(`${y.slot.date}${y.slot.start}`));
   const pending = accepted.length - rows.length;
@@ -149,7 +150,10 @@ export function RestaurantLive({ campaign: c, rows: all, today, updatedAt }: { c
                   </span>
                   <span className="flex flex-wrap items-center gap-2">
                     <span className={cn("rounded-full px-2.5 py-0.5 text-xs font-bold", chip[s.tone])}>{s.label}</span>
-                    <span className="num text-xs text-muted">{fmtSlot(r.slot)}</span>
+                    <span className="num text-xs text-muted">
+                      {fmtSlot(r.slot)}
+                      {r.loc && `・${r.loc}`}
+                    </span>
                   </span>
                   <span className="flex flex-wrap items-center gap-2">
                     <span className={cn("rounded-full px-2.5 py-0.5 text-xs font-bold", chip[p.tone])}>{p.label}</span>
