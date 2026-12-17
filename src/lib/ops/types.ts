@@ -77,6 +77,8 @@ export type FlexSchedule = {
   capacity: number;
   /** 撮影できない日 */
   exclude: string[];
+  /** 期間が複数あるとき（例：12/21〜12/29 と 1/5〜1/10）。from/to はその最初〜最後 */
+  ranges?: { from: string; to: string }[];
 };
 
 export type Campaign = {

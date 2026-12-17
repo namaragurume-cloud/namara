@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { FlexSchedule } from "@/lib/ops/types";
 import { cn } from "@/lib/utils";
-import { inputClass } from "./ui";
+import { buttonClass, inputClass } from "./ui";
 
 const WEEK = ["日", "月", "火", "水", "木", "金", "土"];
 
@@ -29,6 +29,8 @@ export function ScheduleFields({
     if (v === "fixed" || v === "flex") setMode(v);
   }, []);
   const f = flex;
+  const [ranges, setRanges] = useState<{ from: string; to: string }[]>(f?.ranges?.length ? f.ranges : [{ from: f?.from ?? "", to: f?.to ?? "" }]);
+  const setRange = (i: number, patch: Partial<{ from: string; to: string }>) => setRanges((x) => x.map((r, j) => (j === i ? { ...r, ...patch } : r)));
   return (
     <div ref={root} className="space-y-3">
       <div className="grid gap-2 sm:grid-cols-2">
@@ -49,15 +51,27 @@ export function ScheduleFields({
       <div className={mode === "fixed" ? "" : "hidden"}>{fixedEditor}</div>
 
       <div className={cn("space-y-3 rounded-xl border border-line bg-white p-3", mode === "flex" ? "" : "hidden")}>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <label className="block text-sm">
-            <span className="mb-1 block font-bold">期間（開始日）</span>
-            <input type="date" name="flexFrom" defaultValue={f?.from} className={inputClass} />
-          </label>
-          <label className="block text-sm">
-            <span className="mb-1 block font-bold">期間（終了日）</span>
-            <input type="date" name="flexTo" defaultValue={f?.to} className={inputClass} />
-          </label>
+        <div className="space-y-2">
+          <p className="text-sm font-bold">撮影できる期間</p>
+          {ranges.map((r, i) => (
+            <div key={i} className="grid grid-cols-[1fr_auto_1fr_auto] items-center gap-2">
+              <input type="date" name="flexFrom" aria-label={`期間${i + 1}の開始日`} value={r.from} onChange={(e) => setRange(i, { from: e.target.value, to: r.to || e.target.value })} className={cn(inputClass, "min-w-0")} />
+              <span className="text-sm">〜</span>
+              <input type="date" name="flexTo" aria-label={`期間${i + 1}の終了日`} value={r.to} min={r.from || undefined} onChange={(e) => setRange(i, { to: e.target.value })} className={cn(inputClass, "min-w-0")} />
+              {ranges.length > 1 ? (
+                <button type="button" onClick={() => setRanges((x) => x.filter((_, j) => j !== i))} className={buttonClass("outline", "sm")} aria-label={`期間${i + 1}を削除`}>
+                  削除
+                </button>
+              ) : (
+                <span />
+              )}
+            </div>
+          ))}
+          {ranges.length < 6 && (
+            <button type="button" onClick={() => setRanges((x) => [...x, { from: "", to: "" }])} className={buttonClass("outline", "sm")}>
+              ＋ 期間を追加（例：年末と1月上旬）
+            </button>
+          )}
         </div>
         <fieldset>
           <legend className="mb-1 text-sm font-bold">撮影できる曜日</legend>

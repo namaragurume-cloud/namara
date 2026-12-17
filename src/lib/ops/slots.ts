@@ -35,6 +35,7 @@ export function flexDates(f: FlexSchedule, today?: string): string[] {
   for (let d = f.from; d <= f.to && out.length < 400; d = addDays(d, 1)) {
     const dow = new Date(`${d}T00:00:00Z`).getUTCDay();
     if (!f.weekdays.includes(dow) || f.exclude.includes(d)) continue;
+    if (f.ranges?.length && !f.ranges.some((r) => r.from <= d && d <= r.to)) continue;
     if (today && d < today) continue;
     out.push(d);
   }
@@ -58,7 +59,8 @@ const WEEK = ["日", "月", "火", "水", "木", "金", "土"];
 export function describeFlex(f: FlexSchedule): string {
   const days = f.weekdays.length === 7 ? "毎日" : [...f.weekdays].sort().map((d) => WEEK[d]).join("");
   const ex = f.exclude.length ? `（${f.exclude.map(fmtDate).join("・")}を除く）` : "";
-  return `${fmtDate(f.from)}〜${fmtDate(f.to)}・${days}${ex}・${f.start}〜${f.end}（1回${f.durationMin}分）`;
+  const period = (f.ranges?.length ? f.ranges : [{ from: f.from, to: f.to }]).map((r) => `${fmtDate(r.from)}〜${fmtDate(r.to)}`).join("と");
+  return `${period}・${days}${ex}・${f.start}〜${f.end}（1回${f.durationMin}分）`;
 }
 
 /** 画面に並べる枠（fixed：候補日／flex：だれかが希望・確定した日時） */
