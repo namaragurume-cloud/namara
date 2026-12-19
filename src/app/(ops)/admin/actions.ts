@@ -598,6 +598,26 @@ export async function rescheduleAction(campaignId: string, assignmentId: string,
   }
 }
 
+/** 候補日を直したときなど：「連絡」にチェックした人（未確定の人を含む）に、日程をまとめて選び直してもらう */
+export async function rechooseAllAction(campaignId: string, fd: FormData) {
+  await requireAdmin();
+  const ids = Object.keys(checkedPicks(fd));
+  if (ids.length === 0) back(`/admin/campaigns/${campaignId}`, "!日程を選び直してもらう人に「連絡」のチェックを入れてください");
+  const reason = str(fd, "rechooseReason") || undefined;
+  const result: BulkResult = [];
+  for (const id of ids) {
+    const a = await db.get("assignments", id);
+    if (!a || a.campaignId !== campaignId) continue;
+    const name = (await db.get("creators", a.creatorId))?.name ?? "";
+    try {
+      result.push({ name, result: await requestReschedule(id, reason) });
+    } catch (e) {
+      result.push({ name, result: { ok: false, channel: "manual", error: e instanceof Error ? e.message : String(e) } });
+    }
+  }
+  back(`/admin/campaigns/${campaignId}`, summarize("日程の選び直しのお願い", result));
+}
+
 export async function shootBriefAction(campaignId: string, fd: FormData) {
   await requireAdmin();
   const brief = str(fd, "brief").slice(0, 3000);
