@@ -52,6 +52,7 @@ import {
   cancelPostDateRequestAction,
   markPostDateRequestSentAction,
   confirmOfflineAction,
+  rechooseAllAction,
   markConfirmedAction,
   markPostedAction,
   markPostedBulkAction,
@@ -611,6 +612,24 @@ export default async function CampaignPage({ params, searchParams }: { params: P
               </SubmitButton>
             </div>
             <p className="text-xs text-muted">「連絡せずに確定」は、電話やDMで本人と日時を決めたとき用です。確定済みとして記録され、前日のリマインドやお店への共有はいつもどおり動きます。</p>
+            <details className="rounded-xl border border-amber-200 bg-amber-50/60 p-3 text-sm">
+              <summary className="cursor-pointer font-bold">候補日を直したので、全員に日程を選び直してもらう</summary>
+              <div className="mt-2 space-y-2">
+                <p className="text-xs text-muted">
+                  先に上の「内容・候補日を編集」で候補日・投稿日を直してから使ってください。表の「連絡」にチェックした人の回答（選んだ日時）を取り消し、回答ページをもう一度開いて、新しい候補から選び直してもらうお願いを送ります。選び直した結果は「回答の集計」に集まります。
+                </p>
+                <Field label="発信者へのメッセージ（任意）" hint="連絡文の「理由」に入ります。例：候補日の設定に誤りがありました。大変お手数ですが、もう一度お選びください">
+                  <textarea name="rechooseReason" rows={3} className={inputClass} />
+                </Field>
+                <SubmitButton
+                  variant="outline"
+                  formAction={rechooseAllAction.bind(null, c.id)}
+                  confirm="「連絡」にチェックした人の回答を取り消し、日程を選び直してもらう連絡を送ります。よろしいですか？"
+                >
+                  チェックした人に日程を選び直してもらう
+                </SubmitButton>
+              </div>
+            </details>
           </form>
         )}
 
