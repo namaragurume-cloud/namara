@@ -44,6 +44,41 @@ export async function shopVideoText(assignmentId: string): Promise<string | null
   return x ? (await shopMsg(x)).text : null;
 }
 
+/**
+ * お店の確認待ちの動画を、まとめてお店に確認をお願いする（お店のLINEをあとから連携したときなど）。
+ * 送れたら、それぞれの最新の動画を「お店に連絡済み」にする。
+ */
+export async function askShopAll(campaignId: string): Promise<{ result: SendResult; count: number } | null> {
+  const c = await db.get("campaigns", campaignId);
+  if (!c) return null;
+  const restaurant = await db.get("restaurants", c.restaurantId);
+  if (!restaurant) return null;
+  const list: { a: Assignment; creator: Creator }[] = [];
+  for (const a of await db.list("assignments")) {
+    if (a.campaignId !== campaignId || a.status !== "accepted" || videoStage(a, c) !== "shop_review") continue;
+    const creator = await db.get("creators", a.creatorId);
+    if (creator) list.push({ a, creator });
+  }
+  if (list.length === 0) return { result: { ok: false, channel: "manual", error: "お店の確認待ちの動画がありません" }, count: 0 };
+  const names = list.map((x) => x.creator.name).join("さん・");
+  const posts = list.map((x) => `\n・${x.creator.name}さん：${x.a.plannedPostDate ? fmtDate(x.a.plannedPostDate) : fmtPostDates(c)}`).join("");
+  const m = await msg("restaurantVideoCheck", {
+    店舗名: restaurant.name,
+    宛名: restaurant.contactName ? `${restaurant.contactName}様` : "ご担当者様",
+    発信者名: names,
+    URL: `${restaurantPortalUrl(c)}#video`,
+    投稿日: posts,
+  });
+  const result = await sendToRestaurant(restaurant, m, `動画の確認依頼（まとめて${list.length}件）：${c.title}`);
+  if (result.ok) {
+    for (const { a } of list) {
+      const v = latestVideo(a);
+      if (v) await markSentToShop(a.id, v.id);
+    }
+  }
+  return { result, count: list.length };
+}
+
 /** 動画を登録（アップロード完了後） */
 export async function addVideo(assignmentId: string, v: Omit<VideoVersion, "id" | "uploadedAt">): Promise<{ next: "owner" | "shop"; shopSent: boolean }> {
   const version: VideoVersion = { ...v, id: `${Date.now().toString(36)}${shortId()}`, uploadedAt: nowIso() };
