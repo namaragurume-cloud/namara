@@ -39,7 +39,7 @@ import type { Shot } from "@/lib/ops/types";
 import { isPosted } from "@/lib/ops/posted";
 import { describeFlex, isFlex, slotsForCampaign } from "@/lib/ops/slots";
 import { hasLocations, locationOf } from "@/lib/ops/locations";
-import { videoEnabled, videoStage, videoStageLabel } from "@/lib/ops/video-state";
+import { latestVideo, videoEnabled, videoStage, videoStageLabel } from "@/lib/ops/video-state";
 import {
   addPastParticipants,
   confirmScheduleAction,
@@ -52,6 +52,7 @@ import {
   cancelPostDateRequestAction,
   markPostDateRequestSentAction,
   confirmOfflineAction,
+  askShopVideosAction,
   rechooseAllAction,
   markConfirmedAction,
   markPostedAction,
@@ -148,6 +149,9 @@ export default async function CampaignPage({ params, searchParams }: { params: P
   const shownSlots = slotsForCampaign(c, rows.map((r) => r.a));
   const notified = accepted.filter((r) => r.a.confirmedNotifiedAt);
   const confirmed = accepted.filter((r) => r.a.confirmedSlotId && r.a.confirmedNotifiedAt);
+  // お店の確認待ちの動画（まとめてお店に確認をお願いできる）
+  const shopWaiting = videoEnabled(c) ? confirmed.filter((r) => videoStage(r.a, c) === "shop_review") : [];
+  const shopUnsent = shopWaiting.filter((r) => !latestVideo(r.a)?.sentToShopAt).length;
   const report = buildReport(b);
   const portal = restaurantPortalUrl(c);
   // お店への自動送信：公式LINE（連携済み）が優先、なければメール
@@ -911,6 +915,7 @@ export default async function CampaignPage({ params, searchParams }: { params: P
         )}
       </Step>
 
+      <div id="video" className="scroll-mt-20">
       <Card
         title="投稿前の動画チェック"
         actions={videoEnabled(c) ? <Badge tone="blue">{c.videoCheck === "owner_first" ? "あなた → お店" : "お店が直接確認"}</Badge> : <Badge>なし</Badge>}
@@ -934,6 +939,17 @@ export default async function CampaignPage({ params, searchParams }: { params: P
               撮影日の翌日に、発信者へ「動画を送ってください」と自動で届きます。お店には飲食店用ページで確認してもらいます（2日たっても確認がなければ1回リマインド）。
               {b.restaurant?.lineUserId || b.restaurant?.lineGroupId ? "" : " お店がLINE未連携のため、お店への連絡は各発信者の「詳細」からあなたのLINEで送れます。"}
             </p>
+            {shopWaiting.length > 0 && (
+              <form action={askShopVideosAction.bind(null, c.id)} className="mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-sky-200 bg-sky-50 p-3 text-sm">
+                <span className="min-w-0 flex-1">
+                  お店の確認待ちの動画が<b>{shopWaiting.length}件</b>あります
+                  {shopUnsent > 0 ? `（うち${shopUnsent}件はまだお店に連絡できていません）` : ""}。お店のLINEをあとから連携したときなどに、まとめて確認をお願いできます。
+                </span>
+                <SubmitButton variant="outline" size="sm" confirm={`お店の確認待ちの動画${shopWaiting.length}件について、お店に確認のお願いをまとめて送ります。よろしいですか？`}>
+                  お店にまとめて確認をお願いする
+                </SubmitButton>
+              </form>
+            )}
             {confirmed.length > 0 && (
               <ul className="mt-3 divide-y divide-line text-sm">
                 {confirmed.map((r) => {
@@ -954,6 +970,7 @@ export default async function CampaignPage({ params, searchParams }: { params: P
           </>
         )}
       </Card>
+      </div>
 
       {/* ---------------- STEP 4 ---------------- */}
       <Step n={4} title="インサイトのスクショ回収（自動）" done={report.total > 0 && report.incomplete.length === 0}>

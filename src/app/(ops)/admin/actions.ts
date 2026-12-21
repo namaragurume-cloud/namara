@@ -36,7 +36,7 @@ import { fieldLabel, insightFields, missingKeys, missingLabels, parseDistText } 
 import { draftReportText } from "@/lib/ops/ai-report";
 import { proposalShareMsg } from "@/lib/ops/proposal-msg";
 import { analyzeAssignment, deleteShot, saveShot, ShotError } from "@/lib/ops/insights";
-import { deleteAllVideoFiles, markSentToShop, ownerDecide, revokeVideoApproval, shopDecide, VideoError } from "@/lib/ops/video";
+import { askShopAll, deleteAllVideoFiles, markSentToShop, ownerDecide, revokeVideoApproval, shopDecide, VideoError } from "@/lib/ops/video";
 import { buildReport } from "@/lib/ops/report";
 import { isAiConfigured } from "@/lib/ops/vision";
 import { sendToCreator, sendToRestaurant } from "@/lib/ops/notify";
@@ -962,6 +962,21 @@ export async function revokeVideoAction(assignmentId: string, fd: FormData) {
     if (e instanceof VideoError) back(`/admin/assignments/${assignmentId}`, `!${e.message}`);
     throw e;
   }
+}
+
+/** お店の確認待ちの動画を、まとめてお店に確認をお願いする */
+export async function askShopVideosAction(campaignId: string) {
+  await requireAdmin();
+  const to = `/admin/campaigns/${campaignId}#video`;
+  const r = await askShopAll(campaignId);
+  if (!r) back(to, "!案件またはお店が見つかりません");
+  if (r.count === 0) back(to, "!お店の確認待ちの動画がありません");
+  back(
+    to,
+    r.result.ok
+      ? `お店に動画${r.count}件の確認をお願いしました（${r.result.channel === "line" ? "公式LINE" : "メール"}）`
+      : `!お店に自動で送れませんでした：${r.result.error}（お店のLINE連携・メールアドレスをご確認ください）`,
+  );
 }
 
 export async function markVideoSentAction(assignmentId: string, versionId: string) {
