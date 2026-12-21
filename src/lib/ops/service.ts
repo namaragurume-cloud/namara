@@ -9,6 +9,7 @@ import { msg } from "./templates";
 import type { Msg } from "@/data/ops-templates";
 import { candidatesText, findSlot, isFlex } from "./slots";
 import { addressFor, locationOf, shopNameFor } from "./locations";
+import { sendAdminDigest } from "./admin-notify";
 import { cleanupVideos } from "./video";
 import { latestVideo, videoEnabled, videoStage } from "./video-state";
 import { fieldLabel, isComplete, platformLabel, screenshotGuide } from "./insight-fields";
@@ -1075,6 +1076,7 @@ export async function runDaily(today = jstDate()) {
     console.error("[today] notices", e);
     return [] as BulkResult;
   });
+  await sendAdminDigest(today).catch((e) => console.error("[admin] digest", e));
   const followers = await syncFollowersFromSite().catch((e) => {
     console.error("[followers] sync", e);
     return null;

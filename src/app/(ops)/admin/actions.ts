@@ -1,5 +1,6 @@
 "use server";
 
+import { sendAdminDigest, updateAdminSettings } from "@/lib/ops/admin-notify";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { checkPassword, endSession, requireAdmin, startSession } from "@/lib/ops/auth";
@@ -1176,6 +1177,29 @@ export async function resetDemoAction() {
   if (!isDemo()) back("/admin/settings", "!デモ環境ではありません");
   resetDemo();
   back("/admin", "デモを最初の状態に戻しました");
+}
+
+/* ---------- あなたへのリマインド（LINE・カレンダー） ---------- */
+
+/** 管理者のLINE連携を外して、新しい連携コードにする */
+export async function adminLineUnlinkAction() {
+  await requireAdmin();
+  await updateAdminSettings({ lineUserId: undefined, lineLinkCode: newLinkCode() });
+  back("/admin/settings#remind", "管理者のLINE連携を外しました（連携コードも新しくしました）");
+}
+
+/** 朝のお知らせを今すぐ送る（確認用） */
+export async function adminDigestNowAction() {
+  await requireAdmin();
+  const r = await sendAdminDigest(jstDate(), true);
+  back("/admin/settings#remind", r.sent ? "今日・明日の予定をあなたのLINEに送りました" : `!送りませんでした：${r.reason}`);
+}
+
+/** カレンダー用URLを作り直す（前のURLは使えなくなる） */
+export async function adminCalendarResetAction() {
+  await requireAdmin();
+  await updateAdminSettings({ calendarToken: newToken() });
+  back("/admin/settings#remind", "カレンダー用URLを新しくしました。Googleカレンダーに登録し直してください");
 }
 
 /* ---------- 自動処理を今すぐ実行 ---------- */

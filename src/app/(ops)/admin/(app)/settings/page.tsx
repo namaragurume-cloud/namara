@@ -6,7 +6,9 @@ import { isLineConfigured, lineBasicId } from "@/lib/ops/line";
 import { isAiConfigured } from "@/lib/ops/vision";
 import { blobAccess, blobAuth, videoStorage } from "@/lib/ops/video-store";
 import { absoluteUrl } from "@/lib/utils";
-import { resetDemoAction, runDailyNow, saveProposalSettings } from "../../actions";
+import { adminCalendarResetAction, adminDigestNowAction, adminLineUnlinkAction, resetDemoAction, runDailyNow, saveProposalSettings } from "../../actions";
+import { CopyButton } from "@/components/ops/client";
+import { adminSettings } from "@/lib/ops/admin-notify";
 import { proposalSettings } from "@/lib/ops/proposal-store";
 
 export const metadata = { title: "設定" };
@@ -27,6 +29,8 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   const { flash } = await searchParams;
   const mode = dbMode();
   const ps = await proposalSettings();
+  const admin = await adminSettings();
+  const calendarUrl = absoluteUrl(`/api/ops/calendar/${admin.calendarToken}.ics`);
   return (
     <>
       <Flash text={flash} />
@@ -37,6 +41,61 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           文面を編集する
         </ButtonLink>
       </Card>
+      <div id="remind" className="scroll-mt-20">
+        <Card title="あなたへのリマインド（撮影日・投稿日）">
+          <div className="space-y-5 text-sm">
+            <section>
+              <p className="flex flex-wrap items-center gap-2 font-bold">
+                ① LINEで朝のお知らせ
+                {admin.lineUserId ? <Badge tone="green">連携済み</Badge> : <Badge tone="amber">未連携</Badge>}
+              </p>
+              <p className="mt-1 text-muted">
+                撮影・投稿の予定がある日の朝9時ごろに、今日・明日の撮影と投稿予定（と、投稿予定日を過ぎて報告がない人）をあなたのLINEに1通でお送りします。予定がない日は送りません。
+              </p>
+              {admin.lineUserId ? (
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <form action={adminDigestNowAction}>
+                    <SubmitButton variant="outline" size="sm">
+                      今すぐ送って確かめる
+                    </SubmitButton>
+                  </form>
+                  <form action={adminLineUnlinkAction}>
+                    <SubmitButton variant="outline" size="sm" confirm="管理者のLINE連携を外します。よろしいですか？">
+                      連携を外す
+                    </SubmitButton>
+                  </form>
+                </div>
+              ) : (
+                <p className="mt-2 rounded-xl bg-mist px-3 py-2">
+                  あなたのLINEで公式LINE{lineBasicId() ? `（${lineBasicId()}）` : ""}を友だち追加し、1対1のトークに連携コード <b className="num select-all text-base tracking-widest text-ink">{admin.lineLinkCode}</b> を送ってください。
+                  <span className="block text-xs text-muted">このコードは発信者・お店に教えないでください。</span>
+                </p>
+              )}
+            </section>
+            <section>
+              <p className="font-bold">② Googleカレンダーに表示</p>
+              <p className="mt-1 text-muted">
+                確定した撮影日（時間つき・住所つき）と投稿予定日（終日）が、Googleカレンダーに予定として並びます。通知（前日・1時間前など）はGoogleカレンダー側で設定できます。
+              </p>
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                <code className="min-w-0 flex-1 break-all rounded-lg bg-mist px-2 py-1.5 text-xs">{calendarUrl}</code>
+                <CopyButton text={calendarUrl} label="URLをコピー" />
+              </div>
+              <ol className="mt-2 list-decimal space-y-0.5 pl-5 text-xs text-muted">
+                <li>パソコンでGoogleカレンダーを開き、左の「他のカレンダー」の「＋」→「URLで追加」を選ぶ</li>
+                <li>上のURLを貼り付けて「カレンダーを追加」（スマホのGoogleカレンダーにも自動で出ます）</li>
+                <li>日程を変えてから反映されるまで、Googleの都合で数時間〜1日ほどかかることがあります</li>
+              </ol>
+              <p className="mt-2 text-xs text-muted">このURLを知っている人は予定を見られます。人に教えてしまったときは作り直してください。</p>
+              <form action={adminCalendarResetAction} className="mt-2">
+                <SubmitButton variant="outline" size="sm" confirm="カレンダー用URLを作り直します。前のURLは使えなくなり、Googleカレンダーへの登録もやり直しになります。よろしいですか？">
+                  URLを作り直す
+                </SubmitButton>
+              </form>
+            </section>
+          </div>
+        </Card>
+      </div>
       <Card title="飲食店への提案（料金の計算）">
         <form action={saveProposalSettings} className="grid gap-3 md:grid-cols-4">
           <Field label="消費税率（%）">
