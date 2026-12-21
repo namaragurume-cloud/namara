@@ -333,8 +333,8 @@ export type Channel = "line" | "email" | "manual";
 
 export type MessageLog = {
   id: string;
-  /** creator / restaurant */
-  toKind: "creator" | "restaurant";
+  /** creator / restaurant / admin（あなたへの朝のお知らせ） */
+  toKind: "creator" | "restaurant" | "admin";
   toId: string;
   toName: string;
   channel: Channel;
@@ -443,6 +443,19 @@ export type InboxImage = {
   createdAt: string;
 };
 
+/** 管理者（あなた）向けの設定：朝のLINEのお知らせ・カレンダー連携 */
+export type AdminSettings = {
+  id: "main";
+  /** 公式LINEに送ってもらう連携コード */
+  lineLinkCode: string;
+  /** 連携した管理者のLINE */
+  lineUserId?: string;
+  /** カレンダー用URLの鍵（URLを知っている人だけが予定を見られる） */
+  calendarToken: string;
+  /** 朝のお知らせを最後に送った日（同じ日に2回送らない） */
+  digestSentOn?: string;
+};
+
 export type Collections = {
   creators: Creator;
   restaurants: Restaurant;
@@ -455,5 +468,6 @@ export type Collections = {
   proposals: Proposal;
   broadcasts: Broadcast;
   inbox: InboxImage;
+  admin: AdminSettings;
 };
 export type CollectionName = keyof Collections;

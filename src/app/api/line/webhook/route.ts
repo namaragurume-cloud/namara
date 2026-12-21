@@ -1,4 +1,5 @@
 import { after, NextResponse } from "next/server";
+import { adminSettings, updateAdminSettings } from "@/lib/ops/admin-notify";
 import { db } from "@/lib/ops/db";
 import { analyzeAssignment, listShots, needsInsight, saveShot, ShotError } from "@/lib/ops/insights";
 import { lineGetContent, lineReply, verifyLineSignature } from "@/lib/ops/line";
@@ -98,6 +99,14 @@ async function handle(ev: LineEvent, received: Set<string>) {
   const text = (ev.message.text ?? "").trim().toUpperCase();
   const code = text.match(/^(?:連携[\s:：]*)?([A-Z0-9]{6})$/)?.[1];
   if (!code) return; // 通常のメッセージは担当者がLINEの管理画面で対応
+
+  // 管理者（あなた）の連携コード：朝のお知らせを受け取る
+  const admin = await adminSettings();
+  if (admin.lineLinkCode === code) {
+    await updateAdminSettings({ lineUserId: userId });
+    await lineReply(ev.replyToken, "管理者のLINEとして連携しました。撮影日・投稿日がある日の朝9時に、今日・明日の予定をお送りします。");
+    return;
+  }
 
   const creators = await db.list("creators");
   const creator = creators.find((c) => c.lineLinkCode === code);
