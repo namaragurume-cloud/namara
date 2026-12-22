@@ -17,9 +17,9 @@ export function ShareBox({ url: fallbackUrl, path, title }: { url: string; path:
   const [url, setUrl] = useState(fallbackUrl);
 
   useEffect(() => {
-    // NEXT_PUBLIC_SITE_URL が未設定でも、実際に開いているドメインのURLを案内する
+    // NEXT_PUBLIC_SLE_SITE_URL が未設定でも、実際に開いているドメインのURLを案内する
     // eslint-disable-next-line react-hooks/set-state-in-effect -- origin はマウント後にしか分からない
-    if (!process.env.NEXT_PUBLIC_SITE_URL) setUrl(`${window.location.origin}${path}`);
+    if (!process.env.NEXT_PUBLIC_SLE_SITE_URL) setUrl(`${window.location.origin}${path}`);
   }, [path]);
 
   useEffect(() => {

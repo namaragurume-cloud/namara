@@ -12,12 +12,12 @@ export const site = {
 };
 
 export function siteUrl(): string {
-  const url = process.env.NEXT_PUBLIC_SITE_URL || (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "http://localhost:3000");
+  const url = process.env.NEXT_PUBLIC_SLE_SITE_URL || (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "http://localhost:3000");
   return url.replace(/\/$/, "");
 }
 
-/** 正式公開までは noindex（NEXT_PUBLIC_ALLOW_INDEXING=true で解除） */
-export const allowIndexing = () => process.env.NEXT_PUBLIC_ALLOW_INDEXING === "true";
+/** 正式公開までは noindex（NEXT_PUBLIC_SLE_ALLOW_INDEXING=true で解除） */
+export const allowIndexing = () => process.env.NEXT_PUBLIC_SLE_ALLOW_INDEXING === "true";
 
 /** 各言語のURL（hreflang 用） */
 export function alternates(path: string, locale: Locale) {

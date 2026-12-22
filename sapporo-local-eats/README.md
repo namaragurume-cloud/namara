@@ -43,16 +43,17 @@ npm run dev                  # http://localhost:3000
 ## 環境変数
 
 すべて任意です。未設定の機能はローカルデータで動作し、画面上で「未接続」を明示します。
+同じ Vercel チームの MIRATSUMU サイトの設定（メール送信先など）を誤って読み込まないよう、変数名には `SLE_` を付けています。
 
 | 変数 | 用途 | 未設定の場合 |
 | --- | --- | --- |
-| `NEXT_PUBLIC_SITE_URL` | canonical・hreflang・sitemap・QRコードのURL | Vercel の URL / localhost |
-| `NEXT_PUBLIC_ALLOW_INDEXING` | `true` で検索エンジンに公開 | noindex（robots.txt で全体を拒否） |
-| `NEXT_PUBLIC_MAP_TILE_URL` / `NEXT_PUBLIC_MAP_ATTRIBUTION` | 地図タイルの差し替え | OpenStreetMap 標準タイル |
-| `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase | サンプルデータで表示 |
-| `SUPABASE_SERVICE_ROLE_KEY` | サーバーからの書き込み（口コミ・通報・問い合わせ・計測） | 口コミ等はこのブラウザのデモ管理画面にのみ保存 |
-| `RESEND_API_KEY` / `MAIL_FROM` / `MAIL_TO` | フォームのメール通知 | 「送信先が未設定」と表示し、送信完了を装わない |
-| `ADMIN_BASIC_AUTH_USER` / `ADMIN_BASIC_AUTH_PASSWORD` | `/admin` の Basic 認証 | 認証なし（デモ管理画面は実データを扱わない） |
+| `NEXT_PUBLIC_SLE_SITE_URL` | canonical・hreflang・sitemap・QRコードのURL | Vercel の URL / localhost |
+| `NEXT_PUBLIC_SLE_ALLOW_INDEXING` | `true` で検索エンジンに公開 | noindex（robots.txt で全体を拒否） |
+| `NEXT_PUBLIC_SLE_MAP_TILE_URL` / `NEXT_PUBLIC_SLE_MAP_ATTRIBUTION` | 地図タイルの差し替え | OpenStreetMap 標準タイル |
+| `NEXT_PUBLIC_SLE_SUPABASE_URL` / `NEXT_PUBLIC_SLE_SUPABASE_ANON_KEY` | Supabase | サンプルデータで表示 |
+| `SLE_SUPABASE_SERVICE_ROLE_KEY` | サーバーからの書き込み（口コミ・通報・問い合わせ・計測） | 口コミ等はこのブラウザのデモ管理画面にのみ保存 |
+| `SLE_RESEND_API_KEY` / `SLE_MAIL_FROM` / `SLE_MAIL_TO` | フォームのメール通知 | 「送信先が未設定」と表示し、送信完了を装わない |
+| `SLE_ADMIN_BASIC_AUTH_USER` / `SLE_ADMIN_BASIC_AUTH_PASSWORD` | `/admin` の Basic 認証 | 認証なし（デモ管理画面は実データを扱わない） |
 
 秘密情報（service role キー・API キー・パスワード）は `NEXT_PUBLIC_` を付けず、Vercel の Environment Variables にのみ設定してください。ソースコードやこのリポジトリには含めません。
 
@@ -90,13 +91,13 @@ API：`POST /api/inquiries`, `POST /api/reviews`, `POST /api/reviews/report`, `P
 
 - `/admin` は公開サイトとは別のレイアウトで、検索エンジンに登録されません。
 - 現在はデモ専用です。編集内容はブラウザの localStorage にのみ保存され、公開サイトの実データ・データベースには反映されません（口コミの承認だけは、同じブラウザで公開ページの表示に反映して流れを確認できます）。
-- 本番データを扱う前に、Supabase Auth によるログインと `admin_users` テーブルによる権限管理を接続してください（`supabase/migrations/0001_init.sql` に RLS ポリシーを用意済み）。それまでは `ADMIN_BASIC_AUTH_*` で保護してください。
+- 本番データを扱う前に、Supabase Auth によるログインと `admin_users` テーブルによる権限管理を接続してください（`supabase/migrations/0001_init.sql` に RLS ポリシーを用意済み）。それまでは `SLE_ADMIN_BASIC_AUTH_*` で保護してください。
 
 ## Vercel へのデプロイ
 
 1. Vercel で本リポジトリを Import し、**Root Directory を `sapporo-local-eats`** に設定（Framework: Next.js）。
-2. Environment Variables に必要な値を設定（少なくとも `NEXT_PUBLIC_SITE_URL` と `ADMIN_BASIC_AUTH_*`）。
-3. Deploy。プレビュー中は `NEXT_PUBLIC_ALLOW_INDEXING` を設定しない（noindex のまま）。
+2. Environment Variables に必要な値を設定（少なくとも `NEXT_PUBLIC_SLE_SITE_URL` と `SLE_ADMIN_BASIC_AUTH_*`）。
+3. Deploy。プレビュー中は `NEXT_PUBLIC_SLE_ALLOW_INDEXING` を設定しない（noindex のまま）。
 
 Supabase を使う場合は `supabase/migrations/0001_init.sql` を SQL Editor で実行し、データを投入してから `src/lib/data.ts` の取得元を Supabase に切り替えます。
 
@@ -109,4 +110,4 @@ Supabase を使う場合は `supabase/migrations/0001_init.sql` を SQL Editor �
 - 運営会社の所在地・代表者、プライバシーポリシー・利用規約の法務確認と多言語化
 - 発信者の掲載承諾、動画の利用許諾、PR 表記の運用ルール
 - 地図タイルの利用条件の確認（アクセスが多い場合は有償タイルへ）
-- 独自ドメイン設定後に `NEXT_PUBLIC_ALLOW_INDEXING=true`
+- 独自ドメイン設定後に `NEXT_PUBLIC_SLE_ALLOW_INDEXING=true`

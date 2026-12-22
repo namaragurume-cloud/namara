@@ -21,8 +21,8 @@ const nextConfig: NextConfig = {
   images: { formats: ["image/avif", "image/webp"] },
   async headers() {
     const headers = [...securityHeaders];
-    // 正式公開まではプレビューを検索エンジンに登録しない（NEXT_PUBLIC_ALLOW_INDEXING=true で解除）
-    if (process.env.NEXT_PUBLIC_ALLOW_INDEXING !== "true") {
+    // 正式公開まではプレビューを検索エンジンに登録しない（NEXT_PUBLIC_SLE_ALLOW_INDEXING=true で解除）
+    if (process.env.NEXT_PUBLIC_SLE_ALLOW_INDEXING !== "true") {
       headers.push({ key: "X-Robots-Tag", value: "noindex, nofollow" });
     }
     return [{ source: "/:path*", headers }];
