@@ -10,6 +10,6 @@ let client: SupabaseClient | null = null;
  */
 export function supabaseAdmin(): SupabaseClient | null {
   if (!integrations.supabase()) return null;
-  client ??= createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false } });
+  client ??= createClient(process.env.NEXT_PUBLIC_SLE_SUPABASE_URL!, process.env.SLE_SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false } });
   return client;
 }

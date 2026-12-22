@@ -5,12 +5,12 @@ import { routing } from "./i18n/routing";
 const intl = createMiddleware(routing);
 
 /**
- * 管理画面の保護。ADMIN_BASIC_AUTH_USER / ADMIN_BASIC_AUTH_PASSWORD が設定されていれば Basic 認証を要求する。
+ * 管理画面の保護。SLE_ADMIN_BASIC_AUTH_USER / SLE_ADMIN_BASIC_AUTH_PASSWORD が設定されていれば Basic 認証を要求する。
  * （このプレビューの管理画面はブラウザ内のデモデータのみを操作し、実データには接続しない）
  */
 function guardAdmin(request: NextRequest) {
-  const user = process.env.ADMIN_BASIC_AUTH_USER;
-  const pass = process.env.ADMIN_BASIC_AUTH_PASSWORD;
+  const user = process.env.SLE_ADMIN_BASIC_AUTH_USER;
+  const pass = process.env.SLE_ADMIN_BASIC_AUTH_PASSWORD;
   if (!user || !pass) return NextResponse.next();
   const header = request.headers.get("authorization");
   if (header?.startsWith("Basic ")) {
