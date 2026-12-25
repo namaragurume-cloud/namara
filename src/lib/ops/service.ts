@@ -3,7 +3,8 @@ import { syncFollowersFromSite } from "./follower-sync";
 import { isPosted } from "./posted";
 import { addDays, fmtDate, fmtDateLong, fmtNum, fmtParty, fmtPostDates, fmtSlot, isLastDayOfMonth, jstDate } from "./dates";
 import { db } from "./db";
-import { sendToCreator, sendToRestaurant, type SendResult } from "./notify";
+import { broadcastImageUrl } from "./broadcast-images";
+import { sendToCreator, sendToRestaurant, withImageLinks, type SendResult } from "./notify";
 import { needsInsight } from "./insights";
 import { msg } from "./templates";
 import type { Msg } from "@/data/ops-templates";
@@ -1092,16 +1093,17 @@ export function broadcastTo(kind: "creators" | "restaurants", x: Creator | Resta
 }
 
 /** 全体連絡を送る（1人ずつ送り、結果を記録） */
-export async function sendBroadcast(audience: "creators" | "restaurants", ids: string[], title: string, body: string): Promise<Broadcast> {
+export async function sendBroadcast(audience: "creators" | "restaurants", ids: string[], title: string, body: string, images: string[] = []): Promise<Broadcast> {
+  const urls = images.map(broadcastImageUrl);
   const list = audience === "creators" ? await db.list("creators") : await db.list("restaurants");
   const targets = list.filter((x) => ids.includes(x.id));
   const results: Broadcast["results"] = [];
   for (const x of targets) {
     const m = await msg("broadcast", { 宛名: broadcastTo(audience, x), 件名: title, 本文: body });
-    const r = audience === "creators" ? await sendToCreator(x as Creator, m, `全体連絡：${title}`) : await sendToRestaurant(x as Restaurant, m, `全体連絡：${title}`);
-    results.push({ id: x.id, name: x.name, ok: r.ok, channel: r.channel, error: r.error, text: m.text });
+    const r = audience === "creators" ? await sendToCreator(x as Creator, m, `全体連絡：${title}`, { images: urls }) : await sendToRestaurant(x as Restaurant, m, `全体連絡：${title}`, { images: urls });
+    results.push({ id: x.id, name: x.name, ok: r.ok, channel: r.channel, error: r.error, text: withImageLinks(m.text, urls) });
   }
-  const b: Broadcast = { id: newToken(), audience, title, body, results, createdAt: nowIso() };
+  const b: Broadcast = { id: newToken(), audience, title, body, images: images.length ? images : undefined, results, createdAt: nowIso() };
   await db.put("broadcasts", b);
   return b;
 }

@@ -1,5 +1,6 @@
 "use server";
 
+import { saveBroadcastImages } from "@/lib/ops/broadcast-images";
 import { sendAdminDigest, updateAdminSettings } from "@/lib/ops/admin-notify";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -1222,7 +1223,10 @@ export async function broadcastAction(fd: FormData) {
   if (!title) back(to, "!件名を入力してください");
   if (!body) back(to, "!本文を入力してください");
   if (ids.length === 0) back(to, "!送る相手を選んでください");
-  const b = await sendBroadcast(audience, ids, title, body);
+  const picked = fd.getAll("image").map(String).filter(Boolean);
+  const images = await saveBroadcastImages(picked);
+  if (images.length < picked.length) back(to, "!画像を保存できませんでした。画像を選び直してもう一度お試しください（まだ送っていません）");
+  const b = await sendBroadcast(audience, ids, title, body, images);
   back(`${to}${to.includes("?") ? "&" : "?"}sent=${b.id}`, summarize("全体連絡", b.results.map((r) => ({ name: r.name, result: { ok: r.ok, channel: r.channel, error: r.error } }))));
 }
 
