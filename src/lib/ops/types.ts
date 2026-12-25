@@ -423,6 +423,8 @@ export type Broadcast = {
   title: string;
   /** 本文（宛名と署名は自動で付く） */
   body: string;
+  /** 添付した画像（画像置き場のキー。/api/ops/broadcast-image/<キー>.jpg で表示） */
+  images?: string[];
   results: { id: string; name: string; ok: boolean; channel: Channel; error?: string; text: string }[];
   createdAt: string;
 };

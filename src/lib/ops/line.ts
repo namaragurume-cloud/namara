@@ -50,8 +50,10 @@ async function call(path: string, body: unknown): Promise<void> {
 /** LINEのテキストは1通5000文字まで */
 const clip = (t: string) => (t.length > 4900 ? `${t.slice(0, 4900)}…` : t);
 
-export function linePush(to: string, text: string): Promise<void> {
-  return call("push", { to, messages: [{ type: "text", text: clip(text) }] });
+/** テキストを送る。images（https の画像URL、4枚まで）があれば、テキストのあとに画像として続けて送る */
+export function linePush(to: string, text: string, images: string[] = []): Promise<void> {
+  const pics = images.slice(0, 4).map((url) => ({ type: "image", originalContentUrl: url, previewImageUrl: url }));
+  return call("push", { to, messages: [{ type: "text", text: clip(text) }, ...pics] });
 }
 
 export function lineReply(replyToken: string, text: string): Promise<void> {

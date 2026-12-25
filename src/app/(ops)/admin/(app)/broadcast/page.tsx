@@ -1,8 +1,10 @@
 import Link from "next/link";
 import { CheckAll, CopyButton, SubmitButton } from "@/components/ops/client";
+import { ImageAttach } from "@/components/ops/ImageAttach";
 import { channelLabel } from "@/components/ops/phase";
 import { Badge, Card, Empty, Field, Flash, buttonClass, inputClass } from "@/components/ops/ui";
 import { fmtDateTime } from "@/lib/ops/dates";
+import { broadcastImageUrl } from "@/lib/ops/broadcast-images";
 import { db } from "@/lib/ops/db";
 import { isEmailConfigured } from "@/lib/ops/email";
 import { isLineConfigured, lineShareUrl } from "@/lib/ops/line";
@@ -59,6 +61,9 @@ export default async function BroadcastPage({ searchParams }: { searchParams: Pr
           <Field label="本文" required>
             <textarea name="body" required rows={7} placeholder={"例）いつもありがとうございます！\n12/29〜1/3はお休みをいただきます。期間中のご連絡は1/4以降に順次お返事します。"} className={inputClass} />
           </Field>
+          <Field label="画像（任意）">
+            <ImageAttach name="image" />
+          </Field>
           <div>
             <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
               <p className="text-sm font-bold">
@@ -86,7 +91,7 @@ export default async function BroadcastPage({ searchParams }: { searchParams: Pr
             )}
             <p className="mt-1.5 text-xs text-muted">
               全員を選んだ場合：公式LINE {viaLine}件・メール {viaMail}件{none ? `・自動で送れない ${none}件（送ったあとに文面をコピーして送れます）` : ""}。
-              公式LINEは1人に送るごとに1通として数えられます（月の上限に注意）。
+              公式LINEは1人に送るごとに1通として数えられます（画像を付けても1人1通のまま・月の上限に注意）。
             </p>
           </div>
           <SubmitButton confirm="チェックした相手に全体連絡を送ります。送ったあとは取り消せません。よろしいですか？">チェックした相手に送る</SubmitButton>
@@ -114,6 +119,18 @@ export default async function BroadcastPage({ searchParams }: { searchParams: Pr
                       </span>
                     </summary>
                     <pre className="mt-2 whitespace-pre-wrap rounded-xl bg-mist p-3 text-xs leading-relaxed">{b.body}</pre>
+                    {b.images && b.images.length > 0 && (
+                      <ul className="mt-2 flex flex-wrap gap-2">
+                        {b.images.map((k, i) => (
+                          <li key={k}>
+                            <a href={broadcastImageUrl(k)} target="_blank" rel="noopener">
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img src={`/api/ops/broadcast-image/${k}.jpg`} alt={`添付画像${i + 1}`} className="size-20 rounded-lg border border-line object-cover" />
+                            </a>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
                     <ul className="mt-2 space-y-1.5">
                       {b.results.map((r) => (
                         <li key={r.id} className="flex flex-wrap items-center gap-2 text-xs">
