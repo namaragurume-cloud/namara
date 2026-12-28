@@ -456,6 +456,8 @@ export type AdminSettings = {
   calendarToken: string;
   /** 朝のお知らせを最後に送った日（同じ日に2回送らない） */
   digestSentOn?: string;
+  /** この月（YYYY-MM）は月末のインサイト自動依頼を送らない（年末などで先に送ったとき） */
+  insightSkipMonth?: string;
 };
 
 export type Collections = {

@@ -6,7 +6,9 @@ import { isLineConfigured, lineBasicId } from "@/lib/ops/line";
 import { isAiConfigured } from "@/lib/ops/vision";
 import { blobAccess, blobAuth, videoStorage } from "@/lib/ops/video-store";
 import { absoluteUrl } from "@/lib/utils";
-import { adminCalendarResetAction, adminDigestNowAction, adminLineUnlinkAction, resetDemoAction, runDailyNow, saveProposalSettings } from "../../actions";
+import { adminCalendarResetAction, adminDigestNowAction, adminLineUnlinkAction, insightAutoResumeAction, insightRequestAllAction, resetDemoAction, runDailyNow, saveProposalSettings } from "../../actions";
+import { jstDate } from "@/lib/ops/dates";
+import { insightRequestCount } from "@/lib/ops/service";
 import { CopyButton } from "@/components/ops/client";
 import { adminSettings } from "@/lib/ops/admin-notify";
 import { proposalSettings } from "@/lib/ops/proposal-store";
@@ -31,10 +33,45 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   const ps = await proposalSettings();
   const admin = await adminSettings();
   const calendarUrl = absoluteUrl(`/api/ops/calendar/${admin.calendarToken}.ics`);
+  const today = jstDate();
+  const month = today.slice(0, 7);
+  const skipped = admin.insightSkipMonth === month;
+  const due = await insightRequestCount();
+  const dayEnv = (process.env.OPS_INSIGHT_DAY || "last").trim();
+  const autoDay = dayEnv === "last" ? "末" : `${dayEnv}日`;
   return (
     <>
       <Flash text={flash} />
       <h1 className="text-xl font-extrabold md:text-2xl">設定</h1>
+      <div id="insight" className="scroll-mt-20">
+        <Card title="インサイト提出のお願い（月末を待たずに今すぐ）">
+          <p className="text-sm leading-relaxed text-muted">
+            ふだんは毎月{autoDay}に、投稿済みの人へインサイト提出のお願いを自動で送っています。年末年始などで早めに集めたいときは、ここから今すぐ送れます。
+            <b className="text-ink">今すぐ送ると、今月{autoDay}の自動送信はお休み</b>になります（来月からは通常どおり）。
+          </p>
+          <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
+            <span>いまお願いできる投稿：</span>
+            <b className="num">
+              {due.posts}件（{due.creators}人）
+            </b>
+            {skipped ? <Badge tone="amber">今月{autoDay}の自動送信：お休み</Badge> : <Badge tone="green">今月{autoDay}の自動送信：送る</Badge>}
+          </div>
+          <p className="mt-1 text-xs text-muted">対象は、撮影が確定して投稿も済んでいて、まだお願いしていない・インサイトがそろっていない投稿です（お店にレポートを送った案件は除く）。すでにお願いした人には重ねて送りません。</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <form action={insightRequestAllAction}>
+              <SubmitButton confirm={`${due.creators}人にインサイト提出のお願いを今すぐ送り、今月${autoDay}の自動送信はお休みにします。よろしいですか？`}>
+                今すぐ全員にお願いする（今月{autoDay}は送らない）
+              </SubmitButton>
+            </form>
+            {skipped && (
+              <form action={insightAutoResumeAction}>
+                <SubmitButton variant="outline">今月{autoDay}も自動で送るように戻す</SubmitButton>
+              </form>
+            )}
+          </div>
+          {skipped && <p className="mt-2 text-xs text-muted">お休み中でも、お願いした人が3日たっても出していなければ、これまでどおりリマインドが届きます。</p>}
+        </Card>
+      </div>
       <Card title="メッセージの文面">
         <p className="text-sm text-muted">発信者・飲食店に送るLINE・メールの文章を編集できます。保存するとすぐ反映されます。</p>
         <ButtonLink href="/admin/settings/messages" variant="outline" size="sm" className="mt-3">
