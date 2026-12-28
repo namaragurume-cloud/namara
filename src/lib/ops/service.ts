@@ -10,7 +10,7 @@ import { msg } from "./templates";
 import type { Msg } from "@/data/ops-templates";
 import { candidatesText, findSlot, isFlex } from "./slots";
 import { addressFor, locationOf, shopNameFor } from "./locations";
-import { sendAdminDigest } from "./admin-notify";
+import { adminSettings, sendAdminDigest } from "./admin-notify";
 import { cleanupVideos } from "./video";
 import { latestVideo, videoEnabled, videoStage } from "./video-state";
 import { fieldLabel, isComplete, platformLabel, screenshotGuide } from "./insight-fields";
@@ -745,6 +745,19 @@ function groupByCreator(list: Assignment[]) {
   return m;
 }
 
+/** いまインサイト提出をお願いできる投稿の数（全案件） */
+export async function insightRequestCount(): Promise<{ posts: number; creators: number }> {
+  const due = insightDue(await loadAll());
+  return { posts: due.length, creators: new Set(due.map((a) => a.creatorId)).size };
+}
+
+/** 月末の自動依頼をする日か（今月は先に送ってお休みにした場合は送らない） */
+async function autoInsightToday(today: string): Promise<boolean> {
+  if (!isInsightDay(today)) return false;
+  const s = await adminSettings().catch(() => null);
+  return s?.insightSkipMonth !== today.slice(0, 7);
+}
+
 export async function sendInsightRequests(opts: { campaignId?: string } = {}): Promise<BulkResult> {
   const ctx = await loadAll();
   const out: BulkResult = [];
@@ -1072,7 +1085,7 @@ export function isInsightDay(today: string): boolean {
 export async function runDaily(today = jstDate()) {
   const reminders = await runReminders(today);
   await cleanupVideos(today).catch((e) => console.error("[video] cleanup", e));
-  const insights = isInsightDay(today) ? await sendInsightRequests() : [];
+  const insights = (await autoInsightToday(today)) ? await sendInsightRequests() : [];
   const todayNotices = await runTodayNotices(today).catch((e) => {
     console.error("[today] notices", e);
     return [] as BulkResult;

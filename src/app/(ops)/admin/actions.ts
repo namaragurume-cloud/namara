@@ -1205,6 +1205,21 @@ export async function adminCalendarResetAction() {
 
 /* ---------- 自動処理を今すぐ実行 ---------- */
 
+/** 全案件のインサイト提出のお願いを今すぐ送り、今月末の自動送信はお休みにする */
+export async function insightRequestAllAction() {
+  await requireAdmin();
+  const result = await sendInsightRequests();
+  await updateAdminSettings({ insightSkipMonth: jstDate().slice(0, 7) });
+  back("/admin/settings#insight", `${summarize("インサイト提出のお願い", result)}\n今月末の自動送信はお休みにしました（来月からは通常どおり）`);
+}
+
+/** 今月末の自動送信を元どおり送るようにする */
+export async function insightAutoResumeAction() {
+  await requireAdmin();
+  await updateAdminSettings({ insightSkipMonth: undefined });
+  back("/admin/settings#insight", "今月末もインサイト提出のお願いを自動で送るように戻しました");
+}
+
 export async function runDailyNow() {
   await requireAdmin();
   const r = await runDaily();
