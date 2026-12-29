@@ -245,6 +245,8 @@ export type Assignment = {
   sentVia?: Channel;
   /** 実施済みの投稿としてあなたが登録した（発信者の参加の回答はいらない） */
   recordedPast?: boolean;
+  /** 発信者から請求書を受け取った日時（管理画面のチェック） */
+  invoiceReceivedAt?: string;
   /** 参加できると回答した枠 */
   availableSlotIds: string[];
   /** 確定した枠 */
