@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { cn } from "@/lib/utils";
 import { notFound } from "next/navigation";
 import { CheckAll, CopyButton, SubmitButton } from "@/components/ops/client";
 import { AdminShotDrop } from "@/components/ops/AdminShotDrop";
@@ -47,6 +48,7 @@ import {
   draftReportAction,
   insightRemindAction,
   setInsightRemindAction,
+  setInvoiceAction,
   insightRequestAction,
   markBriefSentAction,
   cancelPostDateRequestAction,
@@ -149,6 +151,7 @@ export default async function CampaignPage({ params, searchParams }: { params: P
   const shownSlots = slotsForCampaign(c, rows.map((r) => r.a));
   const notified = accepted.filter((r) => r.a.confirmedNotifiedAt);
   const confirmed = accepted.filter((r) => r.a.confirmedSlotId && r.a.confirmedNotifiedAt);
+  const invoiceDone = confirmed.filter((r) => r.a.invoiceReceivedAt).length;
   // お店の確認待ちの動画（まとめてお店に確認をお願いできる）
   const shopWaiting = videoEnabled(c) ? confirmed.filter((r) => videoStage(r.a, c) === "shop_review") : [];
   const shopUnsent = shopWaiting.filter((r) => !latestVideo(r.a)?.sentToShopAt).length;
@@ -982,8 +985,8 @@ export default async function CampaignPage({ params, searchParams }: { params: P
               毎月{process.env.OPS_INSIGHT_DAY && process.env.OPS_INSIGHT_DAY !== "last" ? `${process.env.OPS_INSIGHT_DAY}日` : "末日"}
               に、投稿済みの人（投稿URLの報告あり・「投稿を確認した」にした人）へスクショ提出のお願いが自動で届きます。投稿前の人は「投稿待ち」と表示され、お願いは届きません。{isAiConfigured() ? "届いたスクショはAIが読み取り、足りない項目があれば本人に自動で連絡します。" : "（AIの読み取りが未設定のため、届いたスクショは各行から手入力してください）"}3日たってもそろわなければ1回リマインドします。
             </p>
-            <div className="-mx-4 mt-3 overflow-x-auto md:mx-0">
-              <table className="w-full min-w-[560px] text-sm">
+            <div id="invoice" className="-mx-4 mt-3 scroll-mt-20 overflow-x-auto md:mx-0">
+              <table className="w-full min-w-[640px] text-sm">
                 <thead className="text-left text-xs text-muted">
                   <tr className="border-b border-line">
                     <th className="px-4 py-2 md:px-2">発信者</th>
@@ -991,6 +994,12 @@ export default async function CampaignPage({ params, searchParams }: { params: P
                     <th className="px-2 py-2">投稿予定</th>
                     <th className="px-2 py-2">投稿</th>
                     <th className="px-2 py-2">インサイト</th>
+                    <th className="px-2 py-2 whitespace-nowrap">
+                      請求書
+                      <span className={cn("ml-1 rounded-full px-1.5 py-0.5 font-bold", invoiceDone === confirmed.length ? "bg-emerald-100 text-emerald-800" : "bg-mist text-ink")}>
+                        {invoiceDone}/{confirmed.length}
+                      </span>
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1045,11 +1054,38 @@ export default async function CampaignPage({ params, searchParams }: { params: P
                           </form>
                         )}
                       </td>
+                      <td className="px-2 py-2">
+                        <form action={setInvoiceAction.bind(null, c.id, r.a.id, !r.a.invoiceReceivedAt)}>
+                          <button
+                            type="submit"
+                            aria-pressed={Boolean(r.a.invoiceReceivedAt)}
+                            aria-label={`${r.creator.name}さんの請求書：${r.a.invoiceReceivedAt ? "受け取った（押すと「まだ」に戻す）" : "まだ（押すと「受け取った」にする）"}`}
+                            className={cn(
+                              "flex items-center gap-1.5 rounded-lg border px-2 py-1 text-xs font-bold whitespace-nowrap",
+                              r.a.invoiceReceivedAt ? "border-emerald-300 bg-emerald-50 text-emerald-800" : "border-line bg-white text-muted hover:border-ink hover:text-ink",
+                            )}
+                          >
+                            <span
+                              aria-hidden
+                              className={cn("grid size-4 place-items-center rounded border text-[10px] leading-none", r.a.invoiceReceivedAt ? "border-emerald-600 bg-emerald-600 text-white" : "border-line bg-white")}
+                            >
+                              {r.a.invoiceReceivedAt ? "✓" : ""}
+                            </span>
+                            {r.a.invoiceReceivedAt ? `受領 ${fmtDate(jstDate(new Date(r.a.invoiceReceivedAt)))}` : "まだ"}
+                          </button>
+                        </form>
+                      </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
+            {invoiceDone < confirmed.length && (
+              <p className="mt-2 text-xs text-muted">
+                請求書がまだの人：<b className="text-ink">{confirmed.filter((r) => !r.a.invoiceReceivedAt).map((r) => r.creator.name).join("、")}</b>
+                （受け取ったら「まだ」を押すとチェックが付きます。もう一度押すと外せます）
+              </p>
+            )}
             <div className="mt-4 rounded-xl border border-line bg-mist p-3">
               <h3 className="text-sm font-bold">DMなどで受け取ったスクショを追加する</h3>
               <p className="mt-1 text-xs text-muted">

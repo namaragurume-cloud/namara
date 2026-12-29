@@ -743,6 +743,14 @@ export async function insightRequestAction(campaignId: string) {
   back(`/admin/campaigns/${campaignId}`, summarize("インサイト提出のお願い", result));
 }
 
+/** 請求書を受け取った／まだ、を切り替える（チェックリスト） */
+export async function setInvoiceAction(campaignId: string, assignmentId: string, received: boolean) {
+  await requireAdmin();
+  const a = await db.update("assignments", assignmentId, (x) => ({ ...x, invoiceReceivedAt: received ? nowIso() : undefined }));
+  const name = a ? (await db.get("creators", a.creatorId))?.name : undefined;
+  back(`/admin/campaigns/${campaignId}#invoice`, received ? `${name ?? ""}さんの請求書を「受け取った」にしました` : `${name ?? ""}さんの請求書を「まだ」に戻しました`);
+}
+
 export async function setInsightRemindAction(campaignId: string, assignmentId: string, on: boolean) {
   await requireAdmin();
   const a = await db.update("assignments", assignmentId, (x) => ({ ...x, noInsightRemind: on ? undefined : true }));
