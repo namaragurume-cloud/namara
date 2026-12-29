@@ -60,6 +60,8 @@ export type Slot = {
 };
 
 /** 期間と時間帯から選んでもらう場合の設定 */
+export type FlexRange = { from: string; to: string; start?: string; end?: string };
+
 export type FlexSchedule = {
   /** 期間 YYYY-MM-DD */
   from: string;
@@ -77,8 +79,11 @@ export type FlexSchedule = {
   capacity: number;
   /** 撮影できない日 */
   exclude: string[];
-  /** 期間が複数あるとき（例：12/21〜12/29 と 1/5〜1/10）。from/to はその最初〜最後 */
-  ranges?: { from: string; to: string }[];
+  /**
+   * 期間が複数あるとき（例：12/21〜12/29 と 1/5〜1/10）。from/to はその最初〜最後。
+   * start/end があればその期間の時間帯（例：同じ期間で 15:00〜17:00 と 17:00〜24:00）。なければ上の start/end
+   */
+  ranges?: FlexRange[];
 };
 
 /** 撮影する店舗（複数店舗のお店で、発信者に選んでもらうとき） */
