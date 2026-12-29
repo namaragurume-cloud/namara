@@ -20,7 +20,9 @@ const same = (a: string, b: string) => {
 
 /** 日本時間の日付・時刻 → UTC（20261224T050000Z） */
 function utc(date: string, time: string): string {
-  const d = new Date(`${date}T${time}:00+09:00`);
+  // 24:00 などの「日をまたぐ時刻」も扱えるように、0時からの分で計算する
+  const [h, m] = time.split(":").map(Number);
+  const d = new Date(new Date(`${date}T00:00:00+09:00`).getTime() + ((h || 0) * 60 + (m || 0)) * 60_000);
   return d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
 }
 const ymd = (date: string) => date.replace(/-/g, "");

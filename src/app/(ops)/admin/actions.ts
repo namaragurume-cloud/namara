@@ -45,7 +45,7 @@ import { sendToCreator, sendToRestaurant } from "@/lib/ops/notify";
 import { msg as tmsg } from "@/lib/ops/templates";
 import { templateDefs, TEMPLATE_KEYS, unknownPlaceholders, type TemplateKey } from "@/data/ops-templates";
 import { assignmentUrl, creatorPortalUrl } from "@/lib/ops/urls";
-import { findSlot, flexDates, flexSlotId, flexTimes, isFlex } from "@/lib/ops/slots";
+import { findSlot, flexDates, flexHasShortWindow, flexSlotId, isFlex } from "@/lib/ops/slots";
 import type { Assignment, Campaign, CampaignLocation, Creator, FlexSchedule, Insight, Platform, ProposalExtra, Restaurant, Slot } from "@/lib/ops/types";
 import { newLinkCode, newToken, nowIso, shortId } from "@/lib/ops/util";
 import { isRateLimited } from "@/lib/spam";
@@ -332,30 +332,36 @@ export async function saveCampaign(fd: FormData) {
   let flex: FlexSchedule | undefined;
   if (scheduling === "flex") {
     const num = (k: string, d: number, min: number, max: number) => Math.min(max, Math.max(min, Number(str(fd, k)) || d));
-    // 期間は複数入れられる（空の行は無視）
+    // 期間と時間帯は複数入れられる（空の行は無視）。例：1/15〜1/23 15:00〜17:00 と 1/15〜1/23 17:00〜24:00
     const froms = fd.getAll("flexFrom").map(String);
     const tos = fd.getAll("flexTo").map(String);
+    const starts = fd.getAll("flexStart").map(String);
+    const ends = fd.getAll("flexEnd").map(String);
+    const hm = /^([01]\d|2[0-4]):[0-5]\d$/;
     const ranges = froms
-      .map((from, i) => ({ from: from.trim(), to: (tos[i] ?? "").trim() }))
+      .map((from, i) => ({ from: from.trim(), to: (tos[i] ?? "").trim(), start: (starts[i] ?? "").trim() || "11:00", end: (ends[i] ?? "").trim() || "21:00" }))
       .filter((r) => r.from || r.to)
-      .sort((a, b) => a.from.localeCompare(b.from));
+      .sort((a, b) => a.from.localeCompare(b.from) || a.start.localeCompare(b.start));
     if (ranges.length === 0 || ranges.some((r) => !ymd.safeParse(r.from).success || !ymd.safeParse(r.to).success || r.from > r.to)) {
       back(path, "!撮影できる期間（開始日・終了日）を入力してください（開始日 ≦ 終了日）");
+    }
+    if (ranges.some((r) => !hm.test(r.start) || !hm.test(r.end) || r.start >= r.end || r.end > "24:00")) {
+      back(path, "!時間帯は「から」より「まで」を後にしてください（24:00まで）");
     }
     flex = {
       from: ranges[0].from,
       to: ranges.reduce((m, r) => (r.to > m ? r.to : m), ranges[0].to),
-      ranges: ranges.length > 1 ? ranges : undefined,
+      ranges,
+      start: ranges[0].start,
+      end: ranges[0].end,
       weekdays: fd.getAll("flexWeekdays").map(Number).filter((n) => n >= 0 && n <= 6),
-      start: str(fd, "flexStart") || "11:00",
-      end: str(fd, "flexEnd") || "21:00",
       durationMin: num("flexDuration", 60, 15, 600),
       stepMin: num("flexStep", 30, 15, 120),
       capacity: num("flexCapacity", 2, 1, 50),
       exclude: [...new Set(fd.getAll("flexExclude").map(String))].filter((d) => ymd.safeParse(d).success),
     };
     if (flex.weekdays.length === 0) back(path, "!撮影できる曜日を1つ以上選んでください");
-    if (flexTimes(flex).length === 0) back(path, "!時間帯が短すぎます（1回の撮影の長さが入る時間帯にしてください）");
+    if (flexHasShortWindow(flex)) back(path, "!時間帯が短すぎるものがあります（1回の撮影の長さが入る時間帯にしてください）");
     if (flexDates(flex).length === 0) back(path, "!期間・曜日・撮影できない日の設定で、選べる日がありません");
   } else if (slots.length === 0) back(path, "!撮影候補日を1つ以上入力してください");
   const patch = {

@@ -2,6 +2,24 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { FlexSchedule } from "@/lib/ops/types";
+
+type Row = { from: string; to: string; start: string; end: string };
+
+/** 時間帯の選択肢（15分ごと・24:00まで） */
+const TIMES = Array.from({ length: 97 }, (_, i) => `${String(Math.floor(i / 4)).padStart(2, "0")}:${String((i % 4) * 15).padStart(2, "0")}`);
+
+function TimeSelect({ name, value, onChange, label }: { name: string; value: string; onChange: (v: string) => void; label: string }) {
+  const opts = TIMES.includes(value) ? TIMES : [...TIMES, value].sort();
+  return (
+    <select name={name} value={value} onChange={(e) => onChange(e.target.value)} aria-label={label} className={cn(inputClass, "min-w-0")}>
+      {opts.map((t) => (
+        <option key={t} value={t}>
+          {t}
+        </option>
+      ))}
+    </select>
+  );
+}
 import { cn } from "@/lib/utils";
 import { buttonClass, inputClass } from "./ui";
 
@@ -29,8 +47,23 @@ export function ScheduleFields({
     if (v === "fixed" || v === "flex") setMode(v);
   }, []);
   const f = flex;
-  const [ranges, setRanges] = useState<{ from: string; to: string }[]>(f?.ranges?.length ? f.ranges : [{ from: f?.from ?? "", to: f?.to ?? "" }]);
-  const setRange = (i: number, patch: Partial<{ from: string; to: string }>) => setRanges((x) => x.map((r, j) => (j === i ? { ...r, ...patch } : r)));
+  const [ranges, setRanges] = useState<Row[]>(
+    (f?.ranges?.length ? f.ranges : [{ from: f?.from ?? "", to: f?.to ?? "" }]).map((r) => ({
+      from: r.from,
+      to: r.to,
+      start: ("start" in r && r.start) || f?.start || "11:00",
+      end: ("end" in r && r.end) || f?.end || "21:00",
+    })),
+  );
+  const setRange = (i: number, patch: Partial<Row>) => setRanges((x) => x.map((r, j) => (j === i ? { ...r, ...patch } : r)));
+  // 追加した行は、直前の行と同じ期間・その続きの時間帯から始める（同じ期間で別の時間帯を入れやすく）
+  const addRow = () =>
+    setRanges((x) => {
+      const last = x[x.length - 1];
+      if (!last) return [{ from: "", to: "", start: "11:00", end: "21:00" }];
+      const start = last.end < "24:00" ? last.end : last.start;
+      return [...x, { from: last.from, to: last.to, start, end: start < "24:00" ? "24:00" : last.end }];
+    });
   return (
     <div ref={root} className="space-y-3">
       <div className="grid gap-2 sm:grid-cols-2">
@@ -52,26 +85,37 @@ export function ScheduleFields({
 
       <div className={cn("space-y-3 rounded-xl border border-line bg-white p-3", mode === "flex" ? "" : "hidden")}>
         <div className="space-y-2">
-          <p className="text-sm font-bold">撮影できる期間</p>
+          <p className="text-sm font-bold">撮影できる期間と時間帯</p>
           {ranges.map((r, i) => (
-            <div key={i} className="grid grid-cols-[1fr_auto_1fr_auto] items-center gap-2">
-              <input type="date" name="flexFrom" aria-label={`期間${i + 1}の開始日`} value={r.from} onChange={(e) => setRange(i, { from: e.target.value, to: r.to || e.target.value })} className={cn(inputClass, "min-w-0")} />
-              <span className="text-sm">〜</span>
-              <input type="date" name="flexTo" aria-label={`期間${i + 1}の終了日`} value={r.to} min={r.from || undefined} onChange={(e) => setRange(i, { to: e.target.value })} className={cn(inputClass, "min-w-0")} />
+            <div key={i} className="grid gap-2 rounded-xl border border-line p-2 sm:grid-cols-[minmax(0,1fr)_auto]">
+              <div className="grid gap-2 md:grid-cols-2">
+                <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+                  <input type="date" name="flexFrom" aria-label={`期間${i + 1}の開始日`} value={r.from} onChange={(e) => setRange(i, { from: e.target.value, to: r.to || e.target.value })} className={cn(inputClass, "min-w-0")} />
+                  <span className="text-sm">〜</span>
+                  <input type="date" name="flexTo" aria-label={`期間${i + 1}の終了日`} value={r.to} min={r.from || undefined} onChange={(e) => setRange(i, { to: e.target.value })} className={cn(inputClass, "min-w-0")} />
+                </div>
+                <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+                  <TimeSelect name="flexStart" label={`期間${i + 1}の時間帯（から）`} value={r.start} onChange={(v) => setRange(i, { start: v })} />
+                  <span className="text-sm">〜</span>
+                  <TimeSelect name="flexEnd" label={`期間${i + 1}の時間帯（まで）`} value={r.end} onChange={(v) => setRange(i, { end: v })} />
+                </div>
+              </div>
               {ranges.length > 1 ? (
-                <button type="button" onClick={() => setRanges((x) => x.filter((_, j) => j !== i))} className={buttonClass("outline", "sm")} aria-label={`期間${i + 1}を削除`}>
+                <button type="button" onClick={() => setRanges((x) => x.filter((_, j) => j !== i))} className={cn(buttonClass("outline", "sm"), "self-center justify-self-start")} aria-label={`期間${i + 1}を削除`}>
                   削除
                 </button>
               ) : (
-                <span />
+                <span className="hidden sm:block" />
               )}
+              {r.start >= r.end && <p className="text-xs text-red-600 sm:col-span-2">「まで」は「から」より後の時刻にしてください</p>}
             </div>
           ))}
-          {ranges.length < 6 && (
-            <button type="button" onClick={() => setRanges((x) => [...x, { from: "", to: "" }])} className={buttonClass("outline", "sm")}>
-              ＋ 期間を追加（例：年末と1月上旬）
+          {ranges.length < 8 && (
+            <button type="button" onClick={addRow} className={buttonClass("outline", "sm")}>
+              ＋ 期間・時間帯を追加（例：同じ期間で17:00〜24:00も／年末と1月上旬）
             </button>
           )}
+          <p className="text-xs text-muted">同じ期間で時間帯を分けたいときは、行を追加して同じ日付のまま時間帯だけ変えてください。</p>
         </div>
         <fieldset>
           <legend className="mb-1 text-sm font-bold">撮影できる曜日</legend>
@@ -84,15 +128,7 @@ export function ScheduleFields({
             ))}
           </div>
         </fieldset>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-          <label className="block text-sm">
-            <span className="mb-1 block font-bold">時間帯（から）</span>
-            <input type="time" name="flexStart" defaultValue={f?.start ?? "11:00"} className={inputClass} />
-          </label>
-          <label className="block text-sm">
-            <span className="mb-1 block font-bold">時間帯（まで）</span>
-            <input type="time" name="flexEnd" defaultValue={f?.end ?? "21:00"} className={inputClass} />
-          </label>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           <label className="block text-sm">
             <span className="mb-1 block font-bold">1回の撮影</span>
             <select name="flexDuration" defaultValue={String(f?.durationMin ?? 60)} className={inputClass}>

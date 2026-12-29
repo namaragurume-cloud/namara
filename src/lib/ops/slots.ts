@@ -1,6 +1,8 @@
 import { addDays, fmtDate } from "./dates";
 import type { Assignment, Campaign, FlexSchedule, Slot } from "./types";
 
+type Window = { from: string; to: string; start: string; end: string };
+
 /**
  * 撮影日時の枠。
  *  - fixed：案件で決めた候補日（campaign.slots）
@@ -29,6 +31,12 @@ export function findSlot(c: Campaign, id?: string): Slot | undefined {
   return c.slots.find((s) => s.id === id) ?? (c.flex ? flexSlot(c.flex, id) : undefined);
 }
 
+/** 期間と時間帯の組（期間ごとの時間帯がなければ全体の時間帯） */
+export function flexWindows(f: FlexSchedule): Window[] {
+  const list = f.ranges?.length ? f.ranges : [{ from: f.from, to: f.to }];
+  return list.map((r) => ({ from: r.from, to: r.to, start: r.start || f.start, end: r.end || f.end }));
+}
+
 /** 選べる日（期間・曜日・除外日。today を渡すとそれ以降だけ） */
 export function flexDates(f: FlexSchedule, today?: string): string[] {
   const out: string[] = [];
@@ -42,15 +50,25 @@ export function flexDates(f: FlexSchedule, today?: string): string[] {
   return out;
 }
 
-/** 選べる開始時刻 */
-export function flexTimes(f: FlexSchedule): string[] {
+function windowTimes(f: FlexSchedule, w: Window): string[] {
   const out: string[] = [];
-  for (let t = toMin(f.start); t + f.durationMin <= toMin(f.end); t += Math.max(15, f.stepMin)) out.push(toTime(t));
+  for (let t = toMin(w.start); t + f.durationMin <= toMin(w.end); t += Math.max(15, f.stepMin)) out.push(toTime(t));
   return out;
 }
 
+/** 選べる開始時刻（date を渡すとその日に選べる時刻だけ。時間帯が複数あればまとめて並べる） */
+export function flexTimes(f: FlexSchedule, date?: string): string[] {
+  const ws = flexWindows(f).filter((w) => !date || (w.from <= date && date <= w.to));
+  return [...new Set(ws.flatMap((w) => windowTimes(f, w)))].sort();
+}
+
+/** 時間帯のうち、1回の撮影が入らないもの（短すぎる）があるか */
+export function flexHasShortWindow(f: FlexSchedule): boolean {
+  return flexWindows(f).some((w) => windowTimes(f, w).length === 0);
+}
+
 export function isValidFlexPick(f: FlexSchedule, date: string, time: string): boolean {
-  return flexDates(f).includes(date) && flexTimes(f).includes(time);
+  return flexDates(f).includes(date) && flexTimes(f, date).includes(time);
 }
 
 const WEEK = ["日", "月", "火", "水", "木", "金", "土"];
@@ -59,8 +77,15 @@ const WEEK = ["日", "月", "火", "水", "木", "金", "土"];
 export function describeFlex(f: FlexSchedule): string {
   const days = f.weekdays.length === 7 ? "毎日" : [...f.weekdays].sort().map((d) => WEEK[d]).join("");
   const ex = f.exclude.length ? `（${f.exclude.map(fmtDate).join("・")}を除く）` : "";
-  const period = (f.ranges?.length ? f.ranges : [{ from: f.from, to: f.to }]).map((r) => `${fmtDate(r.from)}〜${fmtDate(r.to)}`).join("と");
-  return `${period}・${days}${ex}・${f.start}〜${f.end}（1回${f.durationMin}分）`;
+  const ws = flexWindows(f);
+  const oneTime = ws.every((w) => w.start === ws[0].start && w.end === ws[0].end);
+  if (oneTime) {
+    const period = ws.map((w) => `${fmtDate(w.from)}〜${fmtDate(w.to)}`).join("と");
+    return `${period}・${days}${ex}・${ws[0].start}〜${ws[0].end}（1回${f.durationMin}分）`;
+  }
+  // 期間ごとに時間帯が違う：「1/15(金)〜1/23(土) 15:00〜17:00／1/15(金)〜1/23(土) 17:00〜24:00」
+  const parts = ws.map((w) => `${fmtDate(w.from)}〜${fmtDate(w.to)} ${w.start}〜${w.end}`).join("／");
+  return `${parts}・${days}${ex}（1回${f.durationMin}分）`;
 }
 
 /** 画面に並べる枠（fixed：候補日／flex：だれかが希望・確定した日時） */
